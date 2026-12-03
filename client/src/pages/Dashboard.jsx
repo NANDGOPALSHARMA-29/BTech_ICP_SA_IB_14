@@ -180,16 +180,69 @@ export default function Dashboard() {
     }
 
     fetchDashboardData();
+
+    const handleSessionsUpdated = async () => {
+      try {
+        const res = await api.get('/sessions');
+        const list =
+          res.data?.data?.sessions ??
+          res.data?.sessions ??
+          res.data?.data ??
+          res.data ??
+          [];
+        if (active && Array.isArray(list)) {
+          setSessions(list.map(normalizeSessionRecord).filter(Boolean));
+        }
+      } catch (err) {
+        if (active && isOfflineFallbackError(err)) {
+          setSessions(getMockSessions().map(normalizeSessionRecord).filter(Boolean));
+        }
+      }
+    };
+
+    window.addEventListener('sessions:updated', handleSessionsUpdated);
     return () => {
       active = false;
+      window.removeEventListener('sessions:updated', handleSessionsUpdated);
     };
   }, []);
 
   useEffect(() => {
     if (status !== 'CONNECTED') return undefined;
+    const fallbackSingleDeviceId =
+      pairedDevices.length === 1
+        ? pairedDevices[0]._id || pairedDevices[0].id
+        : null;
     const localDeviceId = isMongoObjectId(agentDevice?.deviceId)
       ? agentDevice.deviceId
-      : null;
+      : isMongoObjectId(fallbackSingleDeviceId)
+        ? fallbackSingleDeviceId
+        : null;
+
+    if (usingFallback) {
+      const hasActiveMock = sessions.some((sess) => sess.status === 'ACTIVE');
+      if (!hasActiveMock) return undefined;
+      let active = true;
+      Promise.resolve().then(() => {
+        if (!active) return;
+        const updatedMock = getMockSessions().map((sess) =>
+          String(sess.status || '').toUpperCase() === 'ACTIVE'
+            ? {
+                ...sess,
+                status: 'CANCELLED',
+                endedAt: sess.endedAt || new Date().toISOString(),
+              }
+            : sess
+        );
+        saveMockSessions(updatedMock);
+        setSessions(updatedMock.map(normalizeSessionRecord).filter(Boolean));
+        setActiveBackendSessionMeta(null);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     if (!localDeviceId) return undefined;
 
     const hasStale = sessions.some(
@@ -220,7 +273,7 @@ export default function Dashboard() {
     return () => {
       active = false;
     };
-  }, [status, agentDevice?.deviceId, sessions]);
+  }, [status, agentDevice?.deviceId, pairedDevices, sessions, usingFallback]);
 
   const effectiveDuration = useMemo(() => {
     if (!isCustomMode) return selectedPreset;

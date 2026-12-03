@@ -144,6 +144,7 @@ class LocalWebSocketServer {
       agentVersion: '1.0.0',
       os: snap.device.os,
       deviceName: snap.device.name,
+      device: snap.device,
       paired: snap.paired,
       pairingCode: codeObj ? codeObj.code : null,
       state: snap.mode,

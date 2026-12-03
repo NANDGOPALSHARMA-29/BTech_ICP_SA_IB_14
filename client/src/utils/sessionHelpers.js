@@ -145,6 +145,7 @@ export async function syncEndedSessionFromAgent(detail) {
   }
 
   setActiveBackendSessionMeta(null);
+  window.dispatchEvent(new CustomEvent('sessions:updated'));
   return { sessionId: targetId, status: nextStatus };
 }
 
@@ -167,7 +168,8 @@ export async function endTrackedSession({
           status: nextBackendStatus,
         });
       } catch (apiErr) {
-        if (!isOfflineFallbackError(apiErr)) {
+        const code = apiErr?.response?.data?.error?.code;
+        if (code !== 'SESSION_ALREADY_ENDED' && !isOfflineFallbackError(apiErr)) {
           throw new Error(
             getApiErrorMessage(
               apiErr,
@@ -193,4 +195,5 @@ export async function endTrackedSession({
   }
 
   setActiveBackendSessionMeta(null);
+  window.dispatchEvent(new CustomEvent('sessions:updated'));
 }

@@ -159,6 +159,9 @@ export function AgentProvider({ children }) {
             name: message.deviceName || prev?.name || 'Desktop Agent',
             os: message.os || prev?.os || 'Desktop',
           }));
+          if (message.type === 'hello' && isPaired && socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'getState' }));
+          }
         }
 
         const nextUserAllowList = Array.isArray(message.allowList?.user)
