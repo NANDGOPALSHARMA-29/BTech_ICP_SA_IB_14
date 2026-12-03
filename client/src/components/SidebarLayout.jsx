@@ -42,8 +42,8 @@ export default function SidebarLayout() {
       : []),
   ];
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     toast.success('Signed out calmly.');
     navigate('/login');
   };

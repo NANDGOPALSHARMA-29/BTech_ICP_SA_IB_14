@@ -6,7 +6,7 @@ const AuthContext = createContext(null);
 function extractAuthPayload(data) {
   const payload = data?.data ?? data ?? {};
   return {
-    token: payload.token ?? data?.token ?? null,
+    token: payload.token ?? payload.accessToken ?? data?.token ?? data?.accessToken ?? null,
     user: payload.user ?? (payload.email ? payload : null),
   };
 }
@@ -102,7 +102,7 @@ export function AuthProvider({ children }) {
 
   const signup = useCallback(
     async ({ name, email, password }) => {
-      const res = await api.post('/auth/signup', { name, email, password });
+      const res = await api.post('/auth/register', { name, email, password });
       const { token: nextToken, user: nextUser } = extractAuthPayload(res.data);
 
       if (nextToken) {
@@ -114,8 +114,14 @@ export function AuthProvider({ children }) {
     [persistSession]
   );
 
-  const logout = useCallback(() => {
-    clearSession();
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Always clear the local session, even if the server cannot be reached.
+    } finally {
+      clearSession();
+    }
   }, [clearSession]);
 
   return (

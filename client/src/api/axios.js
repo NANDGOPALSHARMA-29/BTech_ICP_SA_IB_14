@@ -30,7 +30,7 @@ api.interceptors.response.use(
     const status = error?.response?.status;
     const requestUrl = error?.config?.url || '';
     const isAuthEndpoint =
-      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/signup');
+      requestUrl.includes('/auth/login') || requestUrl.includes('/auth/register');
 
     if (status === 401 && !isAuthEndpoint) {
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
