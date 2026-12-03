@@ -17,8 +17,14 @@ import {
   isOfflineFallbackError,
   saveMockSchedules,
 } from '../utils/fallbackData';
+import {
+  DISPLAY_DAYS,
+  normalizeScheduleRecord,
+  toBackendSchedulePayload,
+} from '../utils/scheduleHelpers';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
-const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAYS_OF_WEEK = DISPLAY_DAYS;
 const DURATION_OPTIONS = [25, 45, 50, 60, 90];
 
 function formatTime12h(hhmm) {
@@ -64,16 +70,20 @@ export default function Schedules() {
           res.data ??
           [];
         if (!active) return;
-        setSchedules(Array.isArray(list) ? list : []);
+        setSchedules(
+          Array.isArray(list)
+            ? list.map(normalizeScheduleRecord).filter(Boolean)
+            : []
+        );
         setUsingFallback(false);
       } catch (err) {
         if (!active) return;
         if (!isOfflineFallbackError(err)) {
-          toast.error(
-            err?.response?.data?.message || 'Could not load schedules.'
-          );
+          toast.error(getApiErrorMessage(err, 'Could not load schedules.'));
         }
-        setSchedules(getMockSchedules());
+        setSchedules(
+          getMockSchedules().map(normalizeScheduleRecord).filter(Boolean)
+        );
         setUsingFallback(true);
       } finally {
         if (active) setLoading(false);
@@ -142,27 +152,33 @@ export default function Schedules() {
     setFormErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
-    const payload = {
+    const uiRecord = {
       title: formValues.title.trim() || 'Focus Block',
       days: formValues.days,
       startTime: formValues.startTime,
       durationMin: Math.round(Number(formValues.durationMin)),
       enabled: editingSchedule ? editingSchedule.enabled : true,
     };
+    const backendPayload = toBackendSchedulePayload(uiRecord);
 
     setSavingForm(true);
     try {
       if (editingSchedule) {
         const id = editingSchedule._id || editingSchedule.id;
-        let updatedSchedule = { ...editingSchedule, ...payload };
+        let updatedSchedule = normalizeScheduleRecord({
+          ...editingSchedule,
+          ...uiRecord,
+          ...backendPayload,
+        });
 
         try {
-          const res = await api.patch(`/schedules/${id}`, payload);
-          updatedSchedule =
+          const res = await api.patch(`/schedules/${id}`, backendPayload);
+          const raw =
             res.data?.data?.schedule ??
             res.data?.schedule ??
             res.data?.data ??
-            updatedSchedule;
+            null;
+          if (raw) updatedSchedule = normalizeScheduleRecord(raw);
         } catch (apiErr) {
           if (!isOfflineFallbackError(apiErr)) throw apiErr;
           const next = schedules.map((item) =>
@@ -179,18 +195,20 @@ export default function Schedules() {
         );
         toast.success('Schedule updated.');
       } else {
-        let createdSchedule = {
+        let createdSchedule = normalizeScheduleRecord({
           _id: `mock-sched-${Date.now()}`,
-          ...payload,
-        };
+          ...uiRecord,
+          ...backendPayload,
+        });
 
         try {
-          const res = await api.post('/schedules', payload);
-          createdSchedule =
+          const res = await api.post('/schedules', backendPayload);
+          const raw =
             res.data?.data?.schedule ??
             res.data?.schedule ??
             res.data?.data ??
-            createdSchedule;
+            null;
+          if (raw) createdSchedule = normalizeScheduleRecord(raw);
         } catch (apiErr) {
           if (!isOfflineFallbackError(apiErr)) throw apiErr;
           saveMockSchedules([createdSchedule, ...schedules]);
@@ -203,9 +221,7 @@ export default function Schedules() {
 
       setModalOpen(false);
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || 'Could not save schedule.'
-      );
+      toast.error(getApiErrorMessage(err, 'Could not save schedule.'));
     } finally {
       setSavingForm(false);
     }
@@ -235,7 +251,7 @@ export default function Schedules() {
     } catch (err) {
       setSchedules(schedules);
       toast.error(
-        err?.response?.data?.message || 'Failed to update schedule state.'
+        getApiErrorMessage(err, 'Failed to update schedule state.')
       );
     } finally {
       setTogglingId(null);
@@ -263,9 +279,7 @@ export default function Schedules() {
       );
       toast.success(`Deleted "${schedule.title || 'Schedule'}".`);
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || 'Could not delete schedule.'
-      );
+      toast.error(getApiErrorMessage(err, 'Could not delete schedule.'));
     } finally {
       setDeletingId(null);
     }

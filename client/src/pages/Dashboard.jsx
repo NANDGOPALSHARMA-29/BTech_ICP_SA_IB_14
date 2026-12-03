@@ -20,11 +20,13 @@ import { useAgent } from '../context/AgentContext';
 import { useAuth } from '../context/AuthContext';
 import {
   getMockAllowlist,
+  getMockSchedules,
   getMockSessions,
   isOfflineFallbackError,
   saveMockSessions,
   setActiveBackendSessionMeta,
 } from '../utils/fallbackData';
+import { getNextScheduleOccurrence } from '../utils/scheduleHelpers';
 import {
   getApiErrorMessage,
   isMongoObjectId,
@@ -83,6 +85,7 @@ export default function Dashboard() {
   const [durationError, setDurationError] = useState('');
 
   const [sessions, setSessions] = useState([]);
+  const [schedules, setSchedules] = useState([]);
   const [pairedDevices, setPairedDevices] = useState([]);
   const [allowedApps, setAllowedApps] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
@@ -98,11 +101,12 @@ export default function Dashboard() {
     async function fetchDashboardData() {
       let fallbackMode = false;
 
-      const [sessionsResult, allowlistResult, devicesResult] =
+      const [sessionsResult, allowlistResult, devicesResult, schedulesResult] =
         await Promise.allSettled([
           api.get('/sessions'),
           api.get('/allowlist'),
           api.get('/devices', { params: { status: 'paired' } }),
+          api.get('/schedules'),
         ]);
 
       if (!active) return;
@@ -156,6 +160,18 @@ export default function Dashboard() {
         setPairedDevices(Array.isArray(list) ? list : []);
       }
 
+      if (schedulesResult.status === 'fulfilled') {
+        const payload = schedulesResult.value.data;
+        const list =
+          payload?.data?.schedules ??
+          payload?.schedules ??
+          payload?.data ??
+          [];
+        setSchedules(Array.isArray(list) ? list : []);
+      } else if (isOfflineFallbackError(schedulesResult.reason)) {
+        setSchedules(getMockSchedules());
+      }
+
       setNowMs(Date.now());
       setUsingFallback(fallbackMode);
       setLoadingData(false);
@@ -181,21 +197,8 @@ export default function Dashboard() {
   }, [sessions]);
 
   const nextScheduledSession = useMemo(() => {
-    return (
-      sessions
-        .filter(
-          (sess) =>
-            sess.status === 'SCHEDULED' &&
-            sess.scheduledFor &&
-            new Date(sess.scheduledFor).getTime() >= nowMs - 5 * 60 * 1000
-        )
-        .sort(
-          (a, b) =>
-            new Date(a.scheduledFor).getTime() -
-            new Date(b.scheduledFor).getTime()
-        )[0] || null
-    );
-  }, [sessions, nowMs]);
+    return getNextScheduleOccurrence(schedules, nowMs);
+  }, [schedules, nowMs]);
 
   const recentSessions = useMemo(() => {
     return [...sessions]
