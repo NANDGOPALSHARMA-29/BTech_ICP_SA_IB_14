@@ -80,7 +80,6 @@ export default function Landing() {
   }, []);
 
   const winSetupTarget = downloadTargets.find((t) => t.id === 'windows-setup');
-  const winPortableTarget = downloadTargets.find((t) => t.id === 'windows-portable');
   const macTarget = downloadTargets.find((t) => t.id === 'mac');
   const winSize = formatFileSize(winSetupTarget?.sizeBytes);
 
@@ -399,24 +398,15 @@ export default function Landing() {
                   Windows 10 / 11 (x64) · Win32 window minimize &amp; instant restore
                 </p>
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-5">
                 <a
                   href={getAgentDownloadUrl('windows-setup')}
                   download
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
                 >
                   <Download className="h-4 w-4" />
-                  <span>Download Installer (.exe)</span>
+                  <span>Download for Windows (.exe)</span>
                 </a>
-                {winPortableTarget?.available !== false && (
-                  <a
-                    href={getAgentDownloadUrl('windows-portable')}
-                    download
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
-                  >
-                    <span>Portable (.exe)</span>
-                  </a>
-                )}
               </div>
             </div>
 

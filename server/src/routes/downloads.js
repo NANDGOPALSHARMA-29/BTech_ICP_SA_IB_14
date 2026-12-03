@@ -18,15 +18,6 @@ const TARGETS = [
     matchExt: '.exe',
   },
   {
-    id: 'windows-portable',
-    platform: 'Windows',
-    label: 'Windows Portable (.exe)',
-    envKey: 'AGENT_WIN_PORTABLE_URL',
-    preferredFile: 'FocusModeAgent-Portable-1.0.0.exe',
-    matchPrefix: 'FocusModeAgent-Portable-',
-    matchExt: '.exe',
-  },
-  {
     id: 'mac',
     platform: 'macOS',
     label: 'macOS Installer (.dmg)',

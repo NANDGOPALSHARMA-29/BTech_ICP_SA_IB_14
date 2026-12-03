@@ -19,7 +19,6 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.preprocess((value) => value === '' ? undefined : value, z.string().min(12).optional()),
   ADMIN_NAME: z.string().min(1).default('FocusGuard Admin'),
   AGENT_WIN_SETUP_URL: optionalHttpUrl,
-  AGENT_WIN_PORTABLE_URL: optionalHttpUrl,
   AGENT_MAC_URL: optionalHttpUrl,
 });
 
