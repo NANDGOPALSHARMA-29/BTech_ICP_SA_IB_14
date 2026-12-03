@@ -18,7 +18,7 @@ const authenticate = asyncHandler(async (req, res, next) => {
   try {
     claims = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
   } catch (error) {
-    if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+    if (error instanceof jwt.JsonWebTokenError) {
       throw new AppError(401, 'INVALID_TOKEN', 'The access token is invalid or expired');
     }
     throw error;

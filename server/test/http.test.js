@@ -106,3 +106,14 @@ test('malformed JSON and unknown routes use consistent error responses', async (
   assert.equal(missing.status, 404);
   assert.equal((await missing.json()).error.code, 'ROUTE_NOT_FOUND');
 });
+
+test('oversized request bodies receive a 413 API error', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ value: 'x'.repeat(1024 * 1024 + 1) }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 413);
+  assert.equal(body.error.code, 'PAYLOAD_TOO_LARGE');
+});

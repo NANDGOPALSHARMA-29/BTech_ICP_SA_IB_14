@@ -8,6 +8,13 @@ function errorHandler(error, req, res, next) {
     });
   }
 
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({
+      success: false,
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body exceeds the 1 MB limit' },
+    });
+  }
+
   if (error.code === 11000) {
     return res.status(409).json({
       success: false,
@@ -29,7 +36,7 @@ function errorHandler(error, req, res, next) {
     });
   }
 
-  const statusCode = error.statusCode || 500;
+  const statusCode = error.statusCode || error.status || 500;
   const payload = {
     success: false,
     error: {

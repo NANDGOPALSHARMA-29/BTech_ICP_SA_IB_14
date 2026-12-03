@@ -3,10 +3,18 @@ const http = require('node:http');
 const app = require('./app');
 const connectDatabase = require('./config/db');
 const { getEnv } = require('./config/env');
+const models = [
+  require('./models/User'),
+  require('./models/Device'),
+  require('./models/Session'),
+  require('./models/Allowlist'),
+  require('./models/Schedule'),
+];
 
 async function startServer() {
   const env = getEnv();
   await connectDatabase(env.MONGODB_URI);
+  await Promise.all(models.map((model) => model.init()));
   const server = http.createServer(app);
 
   server.listen(env.PORT, () => {
