@@ -1,8 +1,9 @@
-import { ArrowRight, Laptop, ShieldCheck, User } from 'lucide-react';
+import { ArrowRight, Download, Laptop, ShieldCheck, User } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import AgentStatusBadge from '../components/AgentStatusBadge';
 import { useAgent } from '../context/AgentContext';
 import { useAuth } from '../context/AuthContext';
+import { getAgentDownloadUrl } from '../utils/downloads';
 
 export default function Settings() {
   const { user } = useAuth();
@@ -110,13 +111,23 @@ export default function Settings() {
               <ShieldCheck className="h-4 w-4 text-teal" />
               <span>Supports Windows &amp; macOS desktop agents.</span>
             </p>
-            <Link
-              to="/devices"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
-            >
-              <span>Manage Devices</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href={getAgentDownloadUrl('windows-setup')}
+                download
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-surface px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download Windows (.exe)</span>
+              </a>
+              <Link
+                to="/devices"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-hover"
+              >
+                <span>Manage Devices</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </section>
       </div>

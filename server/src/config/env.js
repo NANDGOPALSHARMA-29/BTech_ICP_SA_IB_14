@@ -1,5 +1,13 @@
 const { z } = require('zod');
 
+const optionalHttpUrl = z.preprocess(
+  (value) => (value === '' ? undefined : value),
+  z.string().url().refine(
+    (value) => value.startsWith('http://') || value.startsWith('https://'),
+    'URL must use http or https',
+  ).optional(),
+);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
@@ -10,6 +18,9 @@ const envSchema = z.object({
   ADMIN_EMAIL: z.preprocess((value) => value === '' ? undefined : value, z.string().email().optional()),
   ADMIN_PASSWORD: z.preprocess((value) => value === '' ? undefined : value, z.string().min(12).optional()),
   ADMIN_NAME: z.string().min(1).default('FocusGuard Admin'),
+  AGENT_WIN_SETUP_URL: optionalHttpUrl,
+  AGENT_WIN_PORTABLE_URL: optionalHttpUrl,
+  AGENT_MAC_URL: optionalHttpUrl,
 });
 
 function getEnv() {

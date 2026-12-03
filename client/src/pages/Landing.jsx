@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -12,6 +13,11 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import {
+  fetchAgentDownloads,
+  formatFileSize,
+  getAgentDownloadUrl,
+} from '../utils/downloads';
 
 const STEPS = [
   {
@@ -58,20 +64,25 @@ const PRIVACY_PROMISES = [
   },
 ];
 
-const PLATFORMS = [
-  {
-    name: 'Windows',
-    detail: 'Windows 10 / 11 · Win32 window minimize & instant restore',
-  },
-  {
-    name: 'macOS',
-    detail: 'macOS 13+ (Apple Silicon & Intel) · System Events app hide & restore',
-  },
-];
-
 export default function Landing() {
   const { user, token } = useAuth();
   const isAuthenticated = Boolean(user && token);
+  const [downloadTargets, setDownloadTargets] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchAgentDownloads().then((targets) => {
+      if (active) setDownloadTargets(targets);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const winSetupTarget = downloadTargets.find((t) => t.id === 'windows-setup');
+  const winPortableTarget = downloadTargets.find((t) => t.id === 'windows-portable');
+  const macTarget = downloadTargets.find((t) => t.id === 'mac');
+  const winSize = formatFileSize(winSetupTarget?.sizeBytes);
 
   return (
     <div className="min-h-svh bg-surface text-ink overflow-x-hidden">
@@ -374,17 +385,58 @@ export default function Landing() {
           </div>
 
           <div className="mt-8 grid gap-4 md:grid-cols-2">
-            {PLATFORMS.map((platform) => (
-              <div
-                key={platform.name}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-surface p-5"
-              >
-                <div>
-                  <h3 className="text-base font-bold text-ink">
-                    {platform.name}
-                  </h3>
-                  <p className="mt-1 text-xs text-muted">{platform.detail}</p>
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-surface p-5">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-ink">Windows</h3>
+                  {winSize && (
+                    <span className="rounded-full bg-teal/10 px-2.5 py-0.5 text-[11px] font-semibold text-teal">
+                      v1.0.0 · {winSize}
+                    </span>
+                  )}
                 </div>
+                <p className="mt-1 text-xs text-muted">
+                  Windows 10 / 11 (x64) · Win32 window minimize &amp; instant restore
+                </p>
+              </div>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <a
+                  href={getAgentDownloadUrl('windows-setup')}
+                  download
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download Installer (.exe)</span>
+                </a>
+                {winPortableTarget?.available !== false && (
+                  <a
+                    href={getAgentDownloadUrl('windows-portable')}
+                    download
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
+                  >
+                    <span>Portable (.exe)</span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-surface p-5">
+              <div>
+                <h3 className="text-base font-bold text-ink">macOS</h3>
+                <p className="mt-1 text-xs text-muted">
+                  macOS 13+ (Apple Silicon &amp; Intel) · System Events app hide &amp; restore
+                </p>
+              </div>
+              {macTarget?.available ? (
+                <a
+                  href={getAgentDownloadUrl('mac')}
+                  download
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download for macOS (.dmg)</span>
+                </a>
+              ) : (
                 <Link
                   to={isAuthenticated ? '/devices' : '/signup'}
                   className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
@@ -392,8 +444,8 @@ export default function Landing() {
                   <span>{isAuthenticated ? 'Pair on Devices' : 'Set up on Devices'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
-              </div>
-            ))}
+              )}
+            </div>
           </div>
         </div>
       </section>

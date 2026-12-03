@@ -13,6 +13,7 @@ const allowlistRoutes = require('./routes/allowlist');
 const scheduleRoutes = require('./routes/schedules');
 const insightsRoutes = require('./routes/insights');
 const adminRoutes = require('./routes/admin');
+const downloadRoutes = require('./routes/downloads');
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -45,6 +46,7 @@ app.use('/api/v1/allowlist', allowlistRoutes);
 app.use('/api/v1/schedules', scheduleRoutes);
 app.use('/api/v1/insights', insightsRoutes);
 app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/downloads', downloadRoutes);
 app.use(notFound);
 app.use(errorHandler);
 

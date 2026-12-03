@@ -117,3 +117,17 @@ test('oversized request bodies receive a 413 API error', async () => {
   assert.equal(response.status, 413);
   assert.equal(body.error.code, 'PAYLOAD_TOO_LARGE');
 });
+
+test('agent download metadata and invalid download target respond cleanly', async () => {
+  const listRes = await fetch(`${baseUrl}/api/v1/downloads/agent`);
+  const listBody = await listRes.json();
+  assert.equal(listRes.status, 200);
+  assert.equal(listBody.success, true);
+  assert.ok(Array.isArray(listBody.data.targets));
+  assert.ok(listBody.data.targets.some((t) => t.id === 'windows-setup'));
+
+  const missingRes = await fetch(`${baseUrl}/api/v1/downloads/agent/unknown-target`);
+  const missingBody = await missingRes.json();
+  assert.equal(missingRes.status, 404);
+  assert.equal(missingBody.error.code, 'DOWNLOAD_TARGET_NOT_FOUND');
+});

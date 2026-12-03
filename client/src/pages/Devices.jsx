@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   Laptop,
   Link2,
   Loader2,
@@ -15,6 +16,7 @@ import api from '../api/axios';
 import AgentStatusBadge from '../components/AgentStatusBadge';
 import { useAgent } from '../context/AgentContext';
 import { useAuth } from '../context/AuthContext';
+import { getAgentDownloadUrl } from '../utils/downloads';
 import {
   getMockDevices,
   isOfflineFallbackError,
@@ -317,6 +319,39 @@ export default function Devices() {
               </p>
             )}
           </form>
+        </div>
+      </section>
+
+      {/* Download Companion Agent Card */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-base font-bold text-ink">
+              Download Windows Companion Agent
+            </h2>
+            <p className="mt-1 text-xs text-muted">
+              Install and launch the tray agent on Windows 10/11, then enter its
+              6-digit pairing code above.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <a
+              href={getAgentDownloadUrl('windows-setup')}
+              download
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-deep-indigo px-4 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-95"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Installer (.exe)</span>
+            </a>
+            <a
+              href={getAgentDownloadUrl('windows-portable')}
+              download
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Portable (.exe)</span>
+            </a>
+          </div>
         </div>
       </section>
 
