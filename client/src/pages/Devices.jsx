@@ -74,7 +74,7 @@ function getDeviceBadge(deviceStatus) {
 }
 
 export default function Devices() {
-  const { pairDevice, unpairDevice } = useAgent();
+  const { device: agentDevice, wsConnected, pairDevice, unpairDevice } = useAgent();
   const { user } = useAuth();
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
@@ -220,6 +220,10 @@ export default function Devices() {
         const updated = getMockDevices().filter((d) => (d._id || d.id) !== id);
         saveMockDevices(updated);
         setUsingFallback(true);
+      }
+
+      if (wsConnected && agentDevice?.deviceId === id) {
+        await unpairDevice().catch(() => {});
       }
 
       setDevices((prev) => prev.filter((d) => (d._id || d.id) !== id));

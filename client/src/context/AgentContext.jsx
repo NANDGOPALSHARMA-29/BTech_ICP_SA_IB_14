@@ -10,33 +10,132 @@ import {
 const AgentContext = createContext(null);
 
 /**
- * Placeholder AgentContext for conflict-free frontend & agent integration.
+ * Live WebSocket client for the Focus Mode local companion agent (ws://127.0.0.1:4545).
  *
- * Integration contract for Connecting Developer:
- * Replace the mock state transitions below with a WebSocket client connected
- * to ws://127.0.0.1:4545 while preserving the exact context shape:
+ * Preserves the AgentContext contract:
  * {
  *   status: 'DISCONNECTED' | 'CONNECTED' | 'FOCUSING',
+ *   wsConnected: boolean,
+ *   paired: boolean,
+ *   device: object | null,
  *   pairingCode: string | null,
  *   activeSession: object | null,
- *   pairDevice(code): Promise<object>,
- *   startFocus(durationMin, allowList): Promise<object>,
- *   endFocus(): Promise<object>,
+ *   pairDevice(code, deviceInfo): Promise<object>,
+ *   unpairDevice(): Promise<object>,
+ *   startFocus(durationMin, allowList, options): Promise<object>,
+ *   endFocus(reason): Promise<object>,
+ *   updateAllowList(allowList): void,
+ *   reconnect(): void,
  * }
  */
+const AGENT_WS_URL = import.meta.env.VITE_AGENT_WS_URL || 'ws://127.0.0.1:4545';
+const COMMAND_TIMEOUT_MS = 10000;
+const RECONNECT_DELAY_MS = 3000;
+
+function toIsoTimestamp(value) {
+  if (!value) return new Date().toISOString();
+  if (typeof value === 'number') return new Date(value).toISOString();
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
+}
+
+function normalizeActiveSession(rawSession, userAllowList = []) {
+  if (!rawSession) return null;
+  const durationMin = Math.max(1, Number(rawSession.durationMin) || 25);
+  const startedAt = toIsoTimestamp(rawSession.startedAt ?? rawSession.at);
+  const endsAt = rawSession.endsAt
+    ? toIsoTimestamp(rawSession.endsAt)
+    : new Date(new Date(startedAt).getTime() + durationMin * 60 * 1000).toISOString();
+
+  return {
+    id: rawSession.sessionId || rawSession.id || `agent-session-${Date.now()}`,
+    sessionId: rawSession.sessionId || rawSession.id || null,
+    durationMin,
+    allowList: Array.isArray(userAllowList) ? userAllowList : [],
+    startedAt,
+    endsAt,
+    source: rawSession.source || 'MANUAL',
+    minimizedCount: rawSession.minimizedCount ?? 0,
+  };
+}
+
+function resolveAgentStatus(wsOpen, paired, mode) {
+  if (!wsOpen) return 'DISCONNECTED';
+  if (mode === 'FOCUSING') return 'FOCUSING';
+  if (paired || mode === 'PAIRED') return 'CONNECTED';
+  return 'DISCONNECTED';
+}
+
 export function AgentProvider({ children }) {
   const [status, setStatus] = useState('DISCONNECTED');
+  const [wsConnected, setWsConnected] = useState(false);
+  const [paired, setPaired] = useState(false);
+  const [device, setDevice] = useState(null);
   const [pairingCode, setPairingCode] = useState(null);
   const [activeSession, setActiveSession] = useState(null);
-  const socketRef = useRef(null);
-  const pendingPairRef = useRef(null);
-  const pendingUnpairRef = useRef(null);
 
-  useEffect(() => {
-    const socket = new WebSocket('ws://127.0.0.1:4545');
+  const socketRef = useRef(null);
+  const connectRef = useRef(null);
+  const reconnectTimerRef = useRef(null);
+  const isUnmountedRef = useRef(false);
+  const userAllowListRef = useRef([]);
+  const pairedRef = useRef(false);
+  const pendingRef = useRef({
+    paired: null,
+    unpair: null,
+    enterFocus: null,
+    exitFocus: null,
+  });
+
+  const rejectAllPending = useCallback((reasonMessage) => {
+    for (const key of Object.keys(pendingRef.current)) {
+      const pending = pendingRef.current[key];
+      if (pending) {
+        window.clearTimeout(pending.timeoutId);
+        pending.reject(new Error(reasonMessage));
+        pendingRef.current[key] = null;
+      }
+    }
+  }, []);
+
+  const resolvePending = useCallback((key, payload) => {
+    const pending = pendingRef.current[key];
+    if (!pending) return false;
+    window.clearTimeout(pending.timeoutId);
+    pendingRef.current[key] = null;
+    pending.resolve(payload);
+    return true;
+  }, []);
+
+  const rejectPending = useCallback((key, errorMessage) => {
+    const pending = pendingRef.current[key];
+    if (!pending) return false;
+    window.clearTimeout(pending.timeoutId);
+    pendingRef.current[key] = null;
+    pending.reject(new Error(errorMessage));
+    return true;
+  }, []);
+
+  const connect = useCallback(() => {
+    if (isUnmountedRef.current) return;
+    if (reconnectTimerRef.current) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+
+    const existing = socketRef.current;
+    if (existing && (existing.readyState === WebSocket.OPEN || existing.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
+    const socket = new WebSocket(AGENT_WS_URL);
     socketRef.current = socket;
 
-    socket.addEventListener('open', () => setStatus('CONNECTED'));
+    socket.addEventListener('open', () => {
+      if (socketRef.current !== socket) return;
+      setWsConnected(true);
+    });
+
     socket.addEventListener('message', (event) => {
       let message;
       try {
@@ -47,161 +146,233 @@ export function AgentProvider({ children }) {
 
       if (message.type === 'hello' || message.type === 'state') {
         const mode = message.mode || message.state;
-        setPairingCode(message.pairingCode || null);
-        setActiveSession(message.activeSession || null);
-        setStatus(
-          mode === 'FOCUSING'
-            ? 'FOCUSING'
-            : socket.readyState === WebSocket.OPEN
-              ? 'CONNECTED'
-              : 'DISCONNECTED',
-        );
+        const isPaired = Boolean(message.paired);
+        pairedRef.current = isPaired;
+        setPaired(isPaired);
 
-        if (pendingUnpairRef.current && message.paired === false) {
-          window.clearTimeout(pendingUnpairRef.current.timeoutId);
-          pendingUnpairRef.current.resolve(message);
-          pendingUnpairRef.current = null;
+        if (message.device) {
+          setDevice(message.device);
+        } else if (message.deviceName || message.os) {
+          setDevice((prev) => ({
+            ...(prev || {}),
+            name: message.deviceName || prev?.name || 'Desktop Agent',
+            os: message.os || prev?.os || 'Desktop',
+          }));
         }
+
+        const nextUserAllowList = Array.isArray(message.allowList?.user)
+          ? message.allowList.user
+          : userAllowListRef.current;
+        userAllowListRef.current = nextUserAllowList;
+
+        setPairingCode(message.pairingCode || null);
+        setActiveSession(normalizeActiveSession(message.activeSession, nextUserAllowList));
+        setStatus(resolveAgentStatus(socket.readyState === WebSocket.OPEN, isPaired, mode));
+
+        if (message.paired === false) {
+          resolvePending('unpair', message);
+        }
+        return;
       }
 
-      if (message.type === 'paired' && pendingPairRef.current) {
-        window.clearTimeout(pendingPairRef.current.timeoutId);
-        pendingPairRef.current.resolve(message);
-        pendingPairRef.current = null;
+      if (message.type === 'paired') {
+        pairedRef.current = true;
+        setPaired(true);
+        if (message.device) setDevice(message.device);
+        setPairingCode(null);
+        setStatus(message.state === 'FOCUSING' ? 'FOCUSING' : 'CONNECTED');
+        resolvePending('paired', message);
+        return;
       }
 
-      if (message.type === 'error' && message.requestType === 'paired' && pendingPairRef.current) {
-        window.clearTimeout(pendingPairRef.current.timeoutId);
-        pendingPairRef.current.reject(new Error(message.message || 'Agent pairing failed.'));
-        pendingPairRef.current = null;
+      if (message.type === 'focusStarted') {
+        const normalized = normalizeActiveSession(message, userAllowListRef.current);
+        setActiveSession(normalized);
+        setStatus('FOCUSING');
+        resolvePending('enterFocus', normalized);
+        return;
+      }
+
+      if (message.type === 'focusEnded') {
+        setActiveSession(null);
+        setStatus(pairedRef.current ? 'CONNECTED' : 'DISCONNECTED');
+        resolvePending('exitFocus', message);
+        return;
+      }
+
+      if (message.type === 'error') {
+        const errorMsg = message.message || 'Desktop agent command failed.';
+        if (message.requestType && pendingRef.current[message.requestType]) {
+          rejectPending(message.requestType, errorMsg);
+        }
       }
     });
 
     socket.addEventListener('close', () => {
       if (socketRef.current === socket) {
         socketRef.current = null;
+        pairedRef.current = false;
+        setWsConnected(false);
+        setPaired(false);
         setStatus('DISCONNECTED');
         setPairingCode(null);
         setActiveSession(null);
-      }
+        rejectAllPending('Connection to the desktop agent was lost.');
 
-      if (pendingPairRef.current) {
-        window.clearTimeout(pendingPairRef.current.timeoutId);
-        pendingPairRef.current.reject(new Error('Connection to the desktop agent was lost.'));
-        pendingPairRef.current = null;
-      }
-      if (pendingUnpairRef.current) {
-        window.clearTimeout(pendingUnpairRef.current.timeoutId);
-        pendingUnpairRef.current.reject(new Error('Connection to the desktop agent was lost.'));
-        pendingUnpairRef.current = null;
+        if (!isUnmountedRef.current && !reconnectTimerRef.current) {
+          reconnectTimerRef.current = window.setTimeout(() => {
+            reconnectTimerRef.current = null;
+            connectRef.current?.();
+          }, RECONNECT_DELAY_MS);
+        }
       }
     });
 
-    socket.addEventListener('error', () => setStatus('DISCONNECTED'));
+    socket.addEventListener('error', () => {
+      if (socketRef.current === socket) {
+        setWsConnected(false);
+        setStatus('DISCONNECTED');
+      }
+    });
+  }, [rejectAllPending, rejectPending, resolvePending]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
+
+  useEffect(() => {
+    isUnmountedRef.current = false;
+    connect();
 
     return () => {
-      if (socketRef.current === socket) socketRef.current = null;
-      socket.close();
+      isUnmountedRef.current = true;
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      const socket = socketRef.current;
+      socketRef.current = null;
+      if (socket) {
+        socket.close();
+      }
     };
-  }, []);
+  }, [connect]);
 
-  const pairDevice = useCallback((code, deviceInfo) => {
-    const trimmed = String(code ?? '').trim();
+  const sendCommand = useCallback((pendingKey, payload, inFlightMessage, timeoutMessage) => {
     const socket = socketRef.current;
-
-    if (!/^\d{6}$/.test(trimmed)) {
-      return Promise.reject(new Error('Enter the 6-digit code shown in the agent.'));
-    }
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return Promise.reject(new Error('Start the desktop agent and wait for it to connect.'));
     }
-    if (pendingPairRef.current) {
-      return Promise.reject(new Error('A pairing request is already in progress.'));
+    if (pendingRef.current[pendingKey]) {
+      return Promise.reject(new Error(inFlightMessage));
     }
 
     return new Promise((resolve, reject) => {
       const timeoutId = window.setTimeout(() => {
-        pendingPairRef.current = null;
-        reject(new Error('The desktop agent did not respond to the pairing request.'));
-      }, 10000);
-      pendingPairRef.current = { resolve, reject, timeoutId };
+        pendingRef.current[pendingKey] = null;
+        reject(new Error(timeoutMessage));
+      }, COMMAND_TIMEOUT_MS);
 
-      socket.send(JSON.stringify({
+      pendingRef.current[pendingKey] = { resolve, reject, timeoutId };
+      socket.send(JSON.stringify(payload));
+    });
+  }, []);
+
+  const pairDevice = useCallback((code, deviceInfo = {}) => {
+    const trimmed = String(code ?? '').trim();
+    if (!/^\d{6}$/.test(trimmed)) {
+      return Promise.reject(new Error('Enter the 6-digit code shown in the agent.'));
+    }
+
+    return sendCommand(
+      'paired',
+      {
         type: 'paired',
         pairingCode: trimmed,
         deviceId: deviceInfo.deviceId,
         userId: deviceInfo.userId,
         userName: deviceInfo.userName,
-      }));
-    });
-  }, []);
+      },
+      'A pairing request is already in progress.',
+      'The desktop agent did not respond to the pairing request.'
+    );
+  }, [sendCommand]);
 
   const unpairDevice = useCallback(() => {
-    const socket = socketRef.current;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      return Promise.reject(new Error('Cannot reach the desktop agent to undo pairing.'));
-    }
-    if (pendingUnpairRef.current) {
-      return Promise.reject(new Error('An unpair request is already in progress.'));
-    }
-
-    return new Promise((resolve, reject) => {
-      const timeoutId = window.setTimeout(() => {
-        pendingUnpairRef.current = null;
-        reject(new Error('The desktop agent did not confirm the unpair request.'));
-      }, 10000);
-      pendingUnpairRef.current = { resolve, reject, timeoutId };
-      socket.send(JSON.stringify({ type: 'unpair' }));
-    });
-  }, []);
+    return sendCommand(
+      'unpair',
+      { type: 'unpair' },
+      'An unpair request is already in progress.',
+      'The desktop agent did not confirm the unpair request.'
+    );
+  }, [sendCommand]);
 
   const startFocus = useCallback(
-    async (durationMin = 25, allowList = []) => {
-      if (status === 'DISCONNECTED') {
+    async (durationMin = 25, allowList = [], options = {}) => {
+      if (!wsConnected || !pairedRef.current) {
         throw new Error('Connect and pair the desktop agent before starting focus.');
       }
 
       const minutes = Math.max(1, Number(durationMin) || 25);
-      const startedAt = new Date();
-      const endsAt = new Date(startedAt.getTime() + minutes * 60 * 1000);
+      const cleanAllowList = Array.isArray(allowList) ? allowList : [];
+      userAllowListRef.current = cleanAllowList;
 
-      const session = {
-        id: `mock-session-${Date.now()}`,
-        durationMin: minutes,
-        allowList: Array.isArray(allowList) ? allowList : [],
-        startedAt: startedAt.toISOString(),
-        endsAt: endsAt.toISOString(),
-      };
-
-      // TODO(connecting-dev): Send START_FOCUS command over ws://127.0.0.1:4545
-      await new Promise((resolve) => setTimeout(resolve, 250));
-
-      setActiveSession(session);
-      setStatus('FOCUSING');
-      return session;
+      return sendCommand(
+        'enterFocus',
+        {
+          type: 'enterFocus',
+          durationMin: minutes,
+          allowList: cleanAllowList,
+          source: options.source || 'MANUAL',
+          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
+        },
+        'A start focus request is already in progress.',
+        'The desktop agent did not confirm starting focus mode.'
+      );
     },
-    [status]
+    [sendCommand, wsConnected]
   );
 
-  const endFocus = useCallback(async () => {
-    // TODO(connecting-dev): Send END_FOCUS command over ws://127.0.0.1:4545
-    await new Promise((resolve) => setTimeout(resolve, 200));
+  const endFocus = useCallback(
+    async (reason = 'USER_ENDED') => {
+      if (!wsConnected) {
+        throw new Error('Cannot reach the desktop agent to end focus.');
+      }
 
-    setActiveSession(null);
-    setStatus(pairingCode ? 'CONNECTED' : 'DISCONNECTED');
-    return { ended: true };
-  }, [pairingCode]);
+      return sendCommand(
+        'exitFocus',
+        { type: 'exitFocus', reason },
+        'An end focus request is already in progress.',
+        'The desktop agent did not confirm ending focus mode.'
+      );
+    },
+    [sendCommand, wsConnected]
+  );
+
+  const updateAllowList = useCallback((allowList = []) => {
+    const cleanAllowList = Array.isArray(allowList) ? allowList : [];
+    userAllowListRef.current = cleanAllowList;
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'updateAllowList', allowList: cleanAllowList }));
+    }
+  }, []);
 
   return (
     <AgentContext.Provider
       value={{
         status,
+        wsConnected,
+        paired,
+        device,
         pairingCode,
         activeSession,
         pairDevice,
         unpairDevice,
         startFocus,
         endFocus,
+        updateAllowList,
+        reconnect: connect,
       }}
     >
       {children}
