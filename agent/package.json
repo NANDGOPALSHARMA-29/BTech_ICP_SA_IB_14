@@ -1,0 +1,28 @@
+{
+  "name": "focus-mode-agent",
+  "version": "1.0.0",
+  "description": "Local companion agent for Focus Mode — Distraction Lockdown Dashboard (PS14)",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/agent.test.js",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:dir": "electron-builder --dir"
+  },
+  "keywords": [
+    "focus-mode",
+    "productivity",
+    "electron",
+    "companion-agent"
+  ],
+  "author": "Team PS14",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}

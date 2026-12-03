@@ -1,0 +1,42 @@
+appId: com.focusmode.agent
+productName: FocusModeAgent
+copyright: Copyright © 2026 Focus Mode Team
+directories:
+  output: dist
+  buildResources: build
+files:
+  - src/**/*
+  - package.json
+  - "!test/**"
+  - "!**/*.test.js"
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: FocusModeAgent-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+portable:
+  artifactName: FocusModeAgent-Portable-${version}.${ext}
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  artifactName: FocusModeAgent-${version}-${arch}.${ext}
+linux:
+  category: Utility
+  target:
+    - AppImage
+  artifactName: FocusModeAgent-${version}.${ext}
