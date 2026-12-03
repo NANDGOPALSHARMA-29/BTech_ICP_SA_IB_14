@@ -27,4 +27,8 @@ test('device pairing hash is private and pending codes expire automatically', ()
     keys.pairingCodeExpiresAt === 1 && options.expireAfterSeconds === 0
   ));
   assert.deepEqual(expiryIndex[1].partialFilterExpression, { status: 'pending' });
+  const codeIndex = Device.schema.indexes().find(([keys, options]) => (
+    keys.pairingCodeHash === 1 && options.unique
+  ));
+  assert.deepEqual(codeIndex[1].partialFilterExpression, { status: 'pending' });
 });

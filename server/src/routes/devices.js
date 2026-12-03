@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const { randomBytes } = require('node:crypto');
 const Device = require('../models/Device');
 const authenticate = require('../middlewares/authenticate');
@@ -7,6 +6,7 @@ const validate = require('../middlewares/validate');
 const AppError = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
 const { success } = require('../utils/response');
+const { hashPairingCode } = require('../utils/pairingCode');
 const {
   deviceIdParams,
   deviceListQuery,
@@ -16,6 +16,33 @@ const {
 
 const router = express.Router();
 const PAIRING_CODE_TTL_MS = 10 * 60 * 1000;
+
+router.post('/pair', validate({ body: pairBody }), asyncHandler(async (req, res) => {
+  const now = new Date();
+  const updated = await Device.findOneAndUpdate(
+    {
+      status: 'pending',
+      pairingCodeHash: hashPairingCode(req.validated.body.pairingCode),
+      pairingCodeExpiresAt: { $gt: now },
+    },
+    {
+      $set: { status: 'paired', pairedAt: now, lastSeenAt: now },
+      $unset: { pairingCodeHash: 1, pairingCodeExpiresAt: 1 },
+    },
+    { new: true, runValidators: true },
+  );
+  if (!updated) {
+    throw new AppError(400, 'INVALID_PAIRING_CODE', 'The pairing code is invalid or expired');
+  }
+  return success(res, {
+    device: {
+      id: updated.id,
+      name: updated.name,
+      platform: updated.platform,
+      pairedAt: updated.pairedAt,
+    },
+  }, 'Device paired successfully');
+}));
 
 router.use(authenticate);
 
@@ -28,7 +55,7 @@ router.post('/pairing-codes', validate({ body: pairingCodeBody }), asyncHandler(
     name,
     platform: platform || 'unknown',
     status: 'pending',
-    pairingCodeHash: await bcrypt.hash(pairingCode, 12),
+    pairingCodeHash: hashPairingCode(pairingCode),
     pairingCodeExpiresAt: expiresAt,
   });
   return success(
@@ -37,45 +64,6 @@ router.post('/pairing-codes', validate({ body: pairingCodeBody }), asyncHandler(
     'Pairing code created',
     201,
   );
-}));
-
-router.post('/pair', validate({ body: pairBody }), asyncHandler(async (req, res) => {
-  const { pairingCode } = req.validated.body;
-  const now = new Date();
-  const pendingDevices = await Device.find({
-    userId: req.user._id,
-    status: 'pending',
-    pairingCodeExpiresAt: { $gt: now },
-  }).select('+pairingCodeHash');
-
-  let matchedDevice;
-  for (const device of pendingDevices) {
-    if (device.pairingCodeHash && await bcrypt.compare(pairingCode, device.pairingCodeHash)) {
-      matchedDevice = device;
-      break;
-    }
-  }
-  if (!matchedDevice) {
-    throw new AppError(400, 'INVALID_PAIRING_CODE', 'The pairing code is invalid or expired');
-  }
-
-  const updated = await Device.findOneAndUpdate(
-    {
-      _id: matchedDevice._id,
-      userId: req.user._id,
-      status: 'pending',
-      pairingCodeExpiresAt: { $gt: now },
-    },
-    {
-      $set: { status: 'paired', pairedAt: now, lastSeenAt: now },
-      $unset: { pairingCodeHash: 1, pairingCodeExpiresAt: 1 },
-    },
-    { new: true, runValidators: true },
-  );
-  if (!updated) {
-    throw new AppError(409, 'PAIRING_CODE_ALREADY_USED', 'The pairing code has already been used');
-  }
-  return success(res, { device: updated.toJSON() }, 'Device paired successfully');
 }));
 
 router.get('/', validate({ query: deviceListQuery }), asyncHandler(async (req, res) => {

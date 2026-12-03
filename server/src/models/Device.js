@@ -27,5 +27,9 @@ deviceSchema.index(
   { pairingCodeExpiresAt: 1 },
   { expireAfterSeconds: 0, partialFilterExpression: { status: 'pending' } },
 );
+deviceSchema.index(
+  { pairingCodeHash: 1 },
+  { unique: true, partialFilterExpression: { status: 'pending' } },
+);
 
 module.exports = mongoose.models.Device || mongoose.model('Device', deviceSchema);
