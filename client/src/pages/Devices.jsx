@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  AlertCircle,
+  Check,
   CheckCircle2,
+  Copy,
   Laptop,
   Link2,
   Loader2,
@@ -13,7 +14,6 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import AgentStatusBadge from '../components/AgentStatusBadge';
-import { useAgent } from '../context/AgentContext';
 import {
   getMockDevices,
   isOfflineFallbackError,
@@ -51,6 +51,20 @@ function getDeviceBadge(deviceStatus) {
       Icon: Wifi,
     };
   }
+  if (normalized === 'PAIRED') {
+    return {
+      label: 'Paired',
+      classes: 'bg-teal/10 text-teal border-teal/25',
+      Icon: CheckCircle2,
+    };
+  }
+  if (normalized === 'PENDING') {
+    return {
+      label: 'Pairing pending',
+      classes: 'bg-amber/10 text-amber border-amber/25',
+      Icon: Wifi,
+    };
+  }
   return {
     label: 'Disconnected',
     classes: 'bg-amber/10 text-amber border-amber/25',
@@ -59,16 +73,28 @@ function getDeviceBadge(deviceStatus) {
 }
 
 export default function Devices() {
-  const { status: agentStatus, pairingCode, pairDevice } = useAgent();
-
-  const [code, setCode] = useState('');
-  const [codeError, setCodeError] = useState('');
+  const [pairingCode, setPairingCode] = useState(null);
+  const [pairingExpiresAt, setPairingExpiresAt] = useState(null);
   const [pairing, setPairing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [usingFallback, setUsingFallback] = useState(false);
   const [removingId, setRemovingId] = useState(null);
+
+  useEffect(() => {
+    if (!pairingExpiresAt) return undefined;
+
+    const delay = new Date(pairingExpiresAt).getTime() - Date.now();
+    if (delay <= 0) {
+      setPairingCode(null);
+      return undefined;
+    }
+
+    const timeoutId = window.setTimeout(() => setPairingCode(null), delay);
+    return () => window.clearTimeout(timeoutId);
+  }, [pairingExpiresAt]);
 
   const refreshDevices = useCallback(async () => {
     try {
@@ -129,75 +155,45 @@ export default function Devices() {
     };
   }, []);
 
-  const handleCodeChange = (e) => {
-    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 6);
-    setCode(cleaned);
-    if (codeError && cleaned.length === 6) {
-      setCodeError('');
-    }
-  };
-
-  const handlePairSubmit = async (e) => {
-    e.preventDefault();
-    const trimmed = code.trim();
-    if (!/^\d{6}$/.test(trimmed)) {
-      setCodeError('Enter the 6-digit pairing code from your desktop agent.');
-      return;
-    }
-
-    setCodeError('');
+  const handleGenerateCode = async () => {
     setPairing(true);
 
     try {
-      await pairDevice(trimmed);
+      const platform = navigator.platform || 'unknown';
+      const res = await api.post('/devices/pairing-codes', {
+        name: `${platform} FocusMode Agent`.slice(0, 80),
+        platform,
+      });
+      const payload = res.data?.data ?? res.data;
+      const nextCode = payload?.pairingCode;
 
-      let pairedDevice = null;
-      try {
-        const res = await api.post('/devices/pair', { pairingCode: trimmed });
-        pairedDevice =
-          res.data?.data?.device ??
-          res.data?.device ??
-          res.data?.data ??
-          res.data;
-      } catch (apiErr) {
-        if (!isOfflineFallbackError(apiErr)) {
-          throw apiErr;
-        }
-        const fallbackDevice = {
-          _id: `mock-dev-${Date.now()}`,
-          name: `Desktop Agent (${trimmed})`,
-          os: navigator.platform || 'Desktop OS',
-          lastSeen: new Date().toISOString(),
-          status: 'CONNECTED',
-          pairingCode: trimmed,
-        };
-        const updated = [fallbackDevice, ...getMockDevices()];
-        saveMockDevices(updated);
-        pairedDevice = fallbackDevice;
-        setUsingFallback(true);
+      if (!nextCode) {
+        throw new Error('The server did not return a pairing code.');
       }
 
-      if (pairedDevice && (pairedDevice._id || pairedDevice.id)) {
-        setDevices((prev) => {
-          const newId = pairedDevice._id || pairedDevice.id;
-          const filtered = prev.filter((d) => (d._id || d.id) !== newId);
-          return [pairedDevice, ...filtered];
-        });
-      } else {
-        await refreshDevices();
-      }
-
-      setCode('');
-      toast.success('Device paired! Desktop agent is now connected.');
+      setPairingCode(nextCode);
+      setPairingExpiresAt(payload.expiresAt ?? null);
+      setCopied(false);
+      await refreshDevices();
+      toast.success('Pairing code created. Enter it in the desktop agent before it expires.');
     } catch (err) {
       const msg =
         err?.response?.data?.message ||
         err?.message ||
-        'Could not pair device. Verify the 6-digit code.';
-      setCodeError(msg);
+        'Could not create a pairing code.';
       toast.error(msg);
     } finally {
       setPairing(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(pairingCode);
+      setCopied(true);
+      toast.success('Pairing code copied.');
+    } catch {
+      toast.error('Could not copy the code. Select and copy it manually.');
     }
   };
 
@@ -237,8 +233,7 @@ export default function Devices() {
             Devices & Pairing
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Link your local FocusMode desktop agent using a 6-digit pairing
-            code.
+            Create a short-lived code for your local FocusMode desktop agent.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -261,64 +256,56 @@ export default function Devices() {
             </div>
             <h2 className="mt-3 text-lg font-bold text-ink">Pair a Device</h2>
             <p className="mt-1 text-sm text-muted">
-              Open the FocusMode tray icon on your desktop and enter the 6-digit
-              code displayed there.
+              Generate a one-time code here, then enter it in the desktop agent
+              to link this device to your account.
             </p>
           </div>
 
-          <form
-            onSubmit={handlePairSubmit}
-            noValidate
-            className="w-full max-w-md space-y-2"
-          >
-            <label
-              htmlFor="pairing-code-input"
-              className="block text-xs font-semibold uppercase tracking-wider text-muted"
-            >
-              6-Digit Pairing Code
-            </label>
-            <div className="flex flex-col gap-2.5 sm:flex-row">
-              <input
-                id="pairing-code-input"
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={code}
-                onChange={handleCodeChange}
-                disabled={pairing}
-                placeholder="e.g. 482910"
-                aria-invalid={Boolean(codeError)}
-                className={`min-w-0 flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-base font-semibold tracking-[0.25em] text-ink placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-muted/70 focus:outline-none focus:ring-2 ${
-                  codeError
-                    ? 'border-danger focus:border-danger focus:ring-danger/20'
-                    : 'border-slate-200 focus:border-primary focus:ring-primary/20'
-                }`}
-              />
-              <button
-                type="submit"
-                disabled={pairing}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {pairing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Pairing...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>Pair Device</span>
-                  </>
+          <div className="w-full max-w-md space-y-3">
+            {pairingCode && (
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  One-time pairing code
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 font-mono text-sm text-ink">
+                    {pairingCode}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyCode}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
+                  >
+                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+                {pairingExpiresAt && (
+                  <p className="mt-2 text-xs text-muted">
+                    Expires {new Date(pairingExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  </p>
                 )}
-              </button>
-            </div>
-            {codeError && (
-              <p className="flex items-center gap-1.5 text-xs font-medium text-danger">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span>{codeError}</span>
-              </p>
+              </div>
             )}
-          </form>
+            <button
+              type="button"
+              onClick={handleGenerateCode}
+              disabled={pairing}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {pairing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Creating code...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Generate pairing code</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -352,20 +339,14 @@ export default function Devices() {
               No paired devices yet
             </p>
             <p className="mt-1 text-xs text-muted">
-              Enter a 6-digit code above to connect your first desktop agent.
+              Generate a pairing code above to connect your first desktop agent.
             </p>
           </div>
         ) : (
           <ul className="mt-5 divide-y divide-slate-100">
-            {devices.map((device, index) => {
+            {devices.map((device) => {
               const id = device._id || device.id;
-              const isActiveLocal =
-                (pairingCode && device.pairingCode === pairingCode) ||
-                (index === 0 && agentStatus !== 'DISCONNECTED');
-              const liveStatus = isActiveLocal
-                ? agentStatus
-                : device.status || 'DISCONNECTED';
-              const badge = getDeviceBadge(liveStatus);
+              const badge = getDeviceBadge(device.status);
               const BadgeIcon = badge.Icon;
               const isRemoving = removingId === id;
 
@@ -391,9 +372,9 @@ export default function Devices() {
                         </span>
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                        <span>OS: {device.os || 'Desktop'}</span>
+                        <span>OS: {device.platform || device.os || 'Desktop'}</span>
                         <span>·</span>
-                        <span>Last seen: {formatLastSeen(device.lastSeen)}</span>
+                        <span>Last seen: {formatLastSeen(device.lastSeenAt || device.lastSeen)}</span>
                       </div>
                     </div>
                   </div>
