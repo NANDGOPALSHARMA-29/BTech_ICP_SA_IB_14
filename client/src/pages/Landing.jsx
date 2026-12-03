@@ -10,7 +10,6 @@ import {
   Sparkles,
   Timer,
 } from 'lucide-react';
-import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -62,30 +61,17 @@ const PRIVACY_PROMISES = [
 const PLATFORMS = [
   {
     name: 'Windows',
-    detail: 'Windows 10 / 11 (x64 Installer)',
-    file: 'FocusMode-Agent-Setup.exe',
+    detail: 'Windows 10 / 11 · Win32 window minimize & instant restore',
   },
   {
     name: 'macOS',
-    detail: 'Apple Silicon & Intel (.dmg)',
-    file: 'FocusMode-Agent-Universal.dmg',
-  },
-  {
-    name: 'Linux',
-    detail: 'Ubuntu / Fedora (.AppImage)',
-    file: 'FocusMode-Agent.AppImage',
+    detail: 'macOS 13+ (Apple Silicon & Intel) · System Events app hide & restore',
   },
 ];
 
 export default function Landing() {
   const { user, token } = useAuth();
   const isAuthenticated = Boolean(user && token);
-
-  const handleDownloadClick = (platform) => {
-    toast.success(
-      `${platform.name} agent package (${platform.file}) will be linked from the release build.`
-    );
-  };
 
   return (
     <div className="min-h-svh bg-surface text-ink overflow-x-hidden">
@@ -170,8 +156,8 @@ export default function Landing() {
                 href="#download"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
               >
-                <Download className="h-4 w-4" />
-                <span>Download Desktop Agent</span>
+                <Laptop className="h-4 w-4" />
+                <span>Desktop Companion</span>
               </a>
               <Link
                 to={isAuthenticated ? '/dashboard' : '/signup'}
@@ -363,7 +349,7 @@ export default function Landing() {
                 Desktop Companion
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Download the FocusMode Agent
+                Run the FocusMode Desktop Agent
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
                 Install the tray agent for your OS, then sign in or create an
@@ -387,7 +373,7 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
             {PLATFORMS.map((platform) => (
               <div
                 key={platform.name}
@@ -399,14 +385,13 @@ export default function Landing() {
                   </h3>
                   <p className="mt-1 text-xs text-muted">{platform.detail}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => handleDownloadClick(platform)}
+                <Link
+                  to={isAuthenticated ? '/devices' : '/signup'}
                   className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-primary/40 hover:text-primary"
                 >
-                  <Download className="h-4 w-4" />
-                  <span>Download for {platform.name}</span>
-                </button>
+                  <span>{isAuthenticated ? 'Pair on Devices' : 'Set up on Devices'}</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             ))}
           </div>
