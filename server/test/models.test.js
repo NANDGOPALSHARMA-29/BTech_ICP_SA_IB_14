@@ -17,6 +17,12 @@ test('models require ownership and session indexes enforce one active session pe
 
 test('device pairing hash is private and pending codes expire automatically', () => {
   assert.equal(Device.schema.path('pairingCodeHash').options.select, false);
+  const device = new Device({
+    userId: '0123456789abcdef01234567',
+    name: 'Test Device',
+    pairingCodeHash: 'secret-hash',
+  });
+  assert.equal(Object.hasOwn(device.toJSON(), 'pairingCodeHash'), false);
   const expiryIndex = Device.schema.indexes().find(([keys, options]) => (
     keys.pairingCodeExpiresAt === 1 && options.expireAfterSeconds === 0
   ));
