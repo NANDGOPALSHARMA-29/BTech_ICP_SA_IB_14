@@ -80,6 +80,7 @@ export function AgentProvider({ children }) {
   const isUnmountedRef = useRef(false);
   const userAllowListRef = useRef([]);
   const pairedRef = useRef(false);
+  const lastDashboardEndedRef = useRef(null);
   const pendingRef = useRef({
     paired: null,
     unpair: null,
@@ -194,9 +195,31 @@ export function AgentProvider({ children }) {
       }
 
       if (message.type === 'focusEnded') {
+        const wasInitiatedByDashboard = Boolean(pendingRef.current.exitFocus);
         setActiveSession(null);
         setStatus(pairedRef.current ? 'CONNECTED' : 'DISCONNECTED');
         resolvePending('exitFocus', message);
+
+        if (wasInitiatedByDashboard) {
+          lastDashboardEndedRef.current = {
+            sessionId: message.sessionId || null,
+            at: Date.now(),
+          };
+          return;
+        }
+
+        const recent = lastDashboardEndedRef.current;
+        const isDuplicateEcho =
+          recent &&
+          Date.now() - recent.at < 3000 &&
+          (message.reason === 'NO_ACTIVE_SESSION' ||
+            (message.sessionId && message.sessionId === recent.sessionId));
+
+        if (!isDuplicateEcho) {
+          window.dispatchEvent(
+            new CustomEvent('agent:focus-ended', { detail: message })
+          );
+        }
         return;
       }
 

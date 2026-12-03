@@ -28,9 +28,11 @@ import {
 } from '../utils/fallbackData';
 import { getNextScheduleOccurrence } from '../utils/scheduleHelpers';
 import {
+  extractSessionDeviceId,
   getApiErrorMessage,
   isMongoObjectId,
   normalizeSessionRecord,
+  reconcileStaleDeviceSessions,
 } from '../utils/sessionHelpers';
 
 const DURATION_PRESETS = [25, 50, 60];
@@ -183,6 +185,43 @@ export default function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    if (status !== 'CONNECTED') return undefined;
+    const localDeviceId = isMongoObjectId(agentDevice?.deviceId)
+      ? agentDevice.deviceId
+      : null;
+    if (!localDeviceId) return undefined;
+
+    const hasStale = sessions.some(
+      (sess) =>
+        sess.status === 'ACTIVE' &&
+        extractSessionDeviceId(sess) === localDeviceId
+    );
+    if (!hasStale) return undefined;
+
+    let active = true;
+    reconcileStaleDeviceSessions(localDeviceId, sessions).then((patchedIds) => {
+      if (!active || patchedIds.length === 0) return;
+      const patchedSet = new Set(patchedIds);
+      setSessions((prev) =>
+        prev.map((sess) =>
+          patchedSet.has(sess.id)
+            ? normalizeSessionRecord({
+                ...sess,
+                status: 'cancelled',
+                endedAt: sess.endedAt || new Date().toISOString(),
+              })
+            : sess
+        )
+      );
+      setActiveBackendSessionMeta(null);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [status, agentDevice?.deviceId, sessions]);
+
   const effectiveDuration = useMemo(() => {
     if (!isCustomMode) return selectedPreset;
     return Number(customMinutes);
@@ -249,19 +288,46 @@ export default function Dashboard() {
       let backendSession = null;
 
       if (candidateDeviceId) {
-        try {
+        const createBackendSession = async () => {
           const res = await api.post('/sessions', {
             deviceId: candidateDeviceId,
             plannedDurationMinutes: durationMin,
           });
-          backendSession =
+          return (
             res.data?.data?.session ??
             res.data?.session ??
             res.data?.data ??
-            res.data;
+            res.data
+          );
+        };
+
+        try {
+          backendSession = await createBackendSession();
           createdBackendId = backendSession?._id || backendSession?.id || null;
         } catch (apiErr) {
-          if (!isOfflineFallbackError(apiErr)) {
+          const errCode = apiErr?.response?.data?.error?.code;
+          if (errCode === 'ACTIVE_SESSION_EXISTS' && status !== 'FOCUSING') {
+            const patched = await reconcileStaleDeviceSessions(candidateDeviceId);
+            if (patched.length > 0) {
+              try {
+                backendSession = await createBackendSession();
+                createdBackendId =
+                  backendSession?._id || backendSession?.id || null;
+              } catch (retryErr) {
+                if (!isOfflineFallbackError(retryErr)) {
+                  throw new Error(
+                    getApiErrorMessage(retryErr, 'Could not start session on server.'),
+                    { cause: retryErr }
+                  );
+                }
+              }
+            } else {
+              throw new Error(
+                getApiErrorMessage(apiErr, 'Could not start session on server.'),
+                { cause: apiErr }
+              );
+            }
+          } else if (!isOfflineFallbackError(apiErr)) {
             throw new Error(
               getApiErrorMessage(apiErr, 'Could not start session on server.'),
               { cause: apiErr }

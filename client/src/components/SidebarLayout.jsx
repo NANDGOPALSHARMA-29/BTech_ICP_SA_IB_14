@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BarChart3,
   CalendarClock,
@@ -18,7 +18,10 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useAgent } from '../context/AgentContext';
-import { endTrackedSession } from '../utils/sessionHelpers';
+import {
+  endTrackedSession,
+  syncEndedSessionFromAgent,
+} from '../utils/sessionHelpers';
 import AgentStatusBadge from './AgentStatusBadge';
 
 export default function SidebarLayout() {
@@ -27,6 +30,29 @@ export default function SidebarLayout() {
   const { user, logout } = useAuth();
   const { status, activeSession, endFocus } = useAgent();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    const handleAgentFocusEnded = async (event) => {
+      try {
+        const result = await syncEndedSessionFromAgent(event.detail);
+        if (location.pathname !== '/focus') {
+          toast.success(
+            result.status === 'completed'
+              ? 'Focus session complete! Windows restored.'
+              : 'Focus session ended from desktop agent.'
+          );
+        }
+      } catch (err) {
+        toast.error(err?.message || 'Focus ended locally, but server sync failed.');
+      }
+    };
+
+    window.addEventListener('agent:focus-ended', handleAgentFocusEnded);
+    return () => {
+      window.removeEventListener('agent:focus-ended', handleAgentFocusEnded);
+    };
+  }, [location.pathname]);
 
   const isAdmin = user?.role === 'ADMIN';
 
