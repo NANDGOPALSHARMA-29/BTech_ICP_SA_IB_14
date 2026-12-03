@@ -118,6 +118,19 @@ test('LocalWebSocketServer handles pairing, enterFocus, duplicate guard, and exi
   });
 
   const port = await server.start();
+  const deniedSocket = new WebSocket(`ws://127.0.0.1:${port}`, {
+    origin: 'https://untrusted.example',
+  });
+  const rejectedStatus = await new Promise((resolve, reject) => {
+    deniedSocket.once('unexpected-response', (_request, response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    deniedSocket.once('open', () => reject(new Error('Untrusted origin was accepted')));
+    deniedSocket.once('error', () => {});
+  });
+  assert.equal(rejectedStatus, 403);
+
   const ws = new WebSocket(`ws://127.0.0.1:${port}`);
 
   const messages = [];

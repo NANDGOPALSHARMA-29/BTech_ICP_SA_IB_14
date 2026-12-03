@@ -13,6 +13,17 @@ const { WebSocketServer } = require('ws');
 
 const DEFAULT_PORT = Number(process.env.AGENT_PORT) || 4545;
 const HOST = '127.0.0.1';
+const DASHBOARD_ORIGINS = new Set([
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+]);
+
+function isAllowedDashboardOrigin(origin) {
+  if (!origin) return true;
+  return DASHBOARD_ORIGINS.has(origin);
+}
 
 class LocalWebSocketServer {
   constructor({ port = DEFAULT_PORT, agentState, pairingManager, focusManager, onNotify }) {
@@ -33,7 +44,16 @@ class LocalWebSocketServer {
 
   start() {
     return new Promise((resolve, reject) => {
-      this._wss = new WebSocketServer({ host: HOST, port: this._port });
+      this._wss = new WebSocketServer({
+        host: HOST,
+        port: this._port,
+        verifyClient: ({ origin }, callback) => {
+          if (!isAllowedDashboardOrigin(origin)) {
+            return callback(false, 403, 'Dashboard origin is not allowed');
+          }
+          return callback(true);
+        },
+      });
 
       this._wss.once('listening', () => {
         const addr = this._wss.address();

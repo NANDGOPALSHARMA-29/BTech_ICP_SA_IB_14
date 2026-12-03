@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Check,
+  AlertCircle,
   CheckCircle2,
-  Copy,
   Laptop,
   Link2,
   Loader2,
@@ -14,6 +13,8 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import AgentStatusBadge from '../components/AgentStatusBadge';
+import { useAgent } from '../context/AgentContext';
+import { useAuth } from '../context/AuthContext';
 import {
   getMockDevices,
   isOfflineFallbackError,
@@ -73,28 +74,16 @@ function getDeviceBadge(deviceStatus) {
 }
 
 export default function Devices() {
-  const [pairingCode, setPairingCode] = useState(null);
-  const [pairingExpiresAt, setPairingExpiresAt] = useState(null);
+  const { pairDevice, unpairDevice } = useAgent();
+  const { user } = useAuth();
+  const [code, setCode] = useState('');
+  const [codeError, setCodeError] = useState('');
   const [pairing, setPairing] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [usingFallback, setUsingFallback] = useState(false);
   const [removingId, setRemovingId] = useState(null);
-
-  useEffect(() => {
-    if (!pairingExpiresAt) return undefined;
-
-    const delay = new Date(pairingExpiresAt).getTime() - Date.now();
-    if (delay <= 0) {
-      setPairingCode(null);
-      return undefined;
-    }
-
-    const timeoutId = window.setTimeout(() => setPairingCode(null), delay);
-    return () => window.clearTimeout(timeoutId);
-  }, [pairingExpiresAt]);
 
   const refreshDevices = useCallback(async () => {
     try {
@@ -155,45 +144,65 @@ export default function Devices() {
     };
   }, []);
 
-  const handleGenerateCode = async () => {
+  const handleCodeChange = (event) => {
+    const nextCode = event.target.value.replace(/\D/g, '').slice(0, 6);
+    setCode(nextCode);
+    if (codeError) setCodeError('');
+  };
+
+  const handlePairSubmit = async (event) => {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(code)) {
+      setCodeError('Enter the 6-digit code shown in the desktop agent.');
+      return;
+    }
+
     setPairing(true);
+    let serverDeviceId = null;
+    let localAgentPaired = false;
 
     try {
       const platform = navigator.platform || 'unknown';
-      const res = await api.post('/devices/pairing-codes', {
+      const response = await api.post('/devices/pairing-codes', {
         name: `${platform} FocusMode Agent`.slice(0, 80),
         platform,
       });
-      const payload = res.data?.data ?? res.data;
-      const nextCode = payload?.pairingCode;
+      const payload = response.data?.data ?? response.data;
+      const pendingDevice = payload?.device;
+      const backendPairingCode = payload?.pairingCode;
+      serverDeviceId = pendingDevice?._id || pendingDevice?.id;
 
-      if (!nextCode) {
-        throw new Error('The server did not return a pairing code.');
+      if (!serverDeviceId || !backendPairingCode) {
+        throw new Error('The server did not return the device pairing details.');
       }
 
-      setPairingCode(nextCode);
-      setPairingExpiresAt(payload.expiresAt ?? null);
-      setCopied(false);
+      await pairDevice(code, {
+        deviceId: serverDeviceId,
+        userId: user?._id || user?.id,
+        userName: user?.name,
+      });
+      localAgentPaired = true;
+
+      await api.post('/devices/pair', { pairingCode: backendPairingCode });
+      setCode('');
       await refreshDevices();
-      toast.success('Pairing code created. Enter it in the desktop agent before it expires.');
+      toast.success('Desktop agent paired with your account.');
     } catch (err) {
+      if (localAgentPaired) {
+        await unpairDevice().catch(() => {});
+      }
+      if (serverDeviceId) {
+        await api.delete(`/devices/${serverDeviceId}`).catch(() => {});
+      }
       const msg =
+        err?.response?.data?.error?.message ||
         err?.response?.data?.message ||
         err?.message ||
-        'Could not create a pairing code.';
+        'Could not pair the desktop agent.';
+      setCodeError(msg);
       toast.error(msg);
     } finally {
       setPairing(false);
-    }
-  };
-
-  const handleCopyCode = async () => {
-    try {
-      await navigator.clipboard.writeText(pairingCode);
-      setCopied(true);
-      toast.success('Pairing code copied.');
-    } catch {
-      toast.error('Could not copy the code. Select and copy it manually.');
     }
   };
 
@@ -233,7 +242,7 @@ export default function Devices() {
             Devices & Pairing
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Create a short-lived code for your local FocusMode desktop agent.
+            Pair the desktop agent running on this computer with your account.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -256,56 +265,61 @@ export default function Devices() {
             </div>
             <h2 className="mt-3 text-lg font-bold text-ink">Pair a Device</h2>
             <p className="mt-1 text-sm text-muted">
-              Generate a one-time code here, then enter it in the desktop agent
-              to link this device to your account.
+              Enter the 6-digit code shown in the Focus Mode Agent window.
             </p>
           </div>
 
-          <div className="w-full max-w-md space-y-3">
-            {pairingCode && (
-              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  One-time pairing code
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-3 py-2 font-mono text-sm text-ink">
-                    {pairingCode}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={handleCopyCode}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-ink hover:bg-surface"
-                  >
-                    {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                {pairingExpiresAt && (
-                  <p className="mt-2 text-xs text-muted">
-                    Expires {new Date(pairingExpiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                  </p>
-                )}
-              </div>
-            )}
+          <form onSubmit={handlePairSubmit} noValidate className="w-full max-w-md space-y-2">
+            <label
+              htmlFor="pairing-code-input"
+              className="block text-xs font-semibold uppercase tracking-wider text-muted"
+            >
+              6-Digit Pairing Code
+            </label>
+            <div className="flex flex-col gap-2.5 sm:flex-row">
+              <input
+                id="pairing-code-input"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={handleCodeChange}
+                disabled={pairing}
+                placeholder="e.g. 482910"
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? 'pairing-code-error' : undefined}
+                className={`min-w-0 flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-base font-semibold tracking-[0.25em] text-ink placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:text-muted/70 focus:outline-none focus:ring-2 ${
+                  codeError
+                    ? 'border-danger focus:border-danger focus:ring-danger/20'
+                    : 'border-slate-200 focus:border-primary focus:ring-primary/20'
+                }`}
+              />
             <button
-              type="button"
-              onClick={handleGenerateCode}
+              type="submit"
               disabled={pairing}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-70"
             >
               {pairing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Creating code...</span>
+                  <span>Pairing...</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 className="h-4 w-4" />
-                  <span>Generate pairing code</span>
+                  <span>Pair Device</span>
                 </>
               )}
             </button>
-          </div>
+            </div>
+            {codeError && (
+              <p id="pairing-code-error" className="flex items-center gap-1.5 text-xs font-medium text-danger">
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{codeError}</span>
+              </p>
+            )}
+          </form>
         </div>
       </section>
 
@@ -339,7 +353,7 @@ export default function Devices() {
               No paired devices yet
             </p>
             <p className="mt-1 text-xs text-muted">
-              Generate a pairing code above to connect your first desktop agent.
+              Enter the code shown in the desktop agent to connect it to your account.
             </p>
           </div>
         ) : (
