@@ -15,3 +15,11 @@ test('allowlist accepts clearing and rejects malformed hostnames', () => {
     assert.equal(putAllowlistBody.safeParse({ domains: [invalid] }).success, false, invalid);
   }
 });
+
+test('allowlist accepts app names, trims whitespace, and deduplicates case-insensitively', () => {
+  const parsed = putAllowlistBody.parse({
+    apps: ['  VS Code ', 'vs code', 'Notion', 'Terminal'],
+  });
+  assert.deepEqual(parsed, { apps: ['VS Code', 'Notion', 'Terminal'] });
+  assert.equal(putAllowlistBody.safeParse({}).success, false);
+});

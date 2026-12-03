@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { useAgent } from '../context/AgentContext';
 import {
   getMockAllowlist,
   isOfflineFallbackError,
@@ -22,6 +23,7 @@ const PROTECTED_NAMES = new Set(
 );
 
 export default function Allowlist() {
+  const { updateAllowList } = useAgent();
   const [apps, setApps] = useState([]);
   const [newApp, setNewApp] = useState('');
   const [inputError, setInputError] = useState('');
@@ -79,6 +81,7 @@ export default function Allowlist() {
         saveMockAllowlist(nextApps);
         setUsingFallback(true);
       }
+      updateAllowList(nextApps);
       toast.success(successMessage);
     } catch (err) {
       setApps(previous);
