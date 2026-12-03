@@ -8,6 +8,7 @@ const notFound = require('./middlewares/notFound');
 const { success } = require('./utils/response');
 const authRoutes = require('./routes/auth');
 const deviceRoutes = require('./routes/devices');
+const sessionRoutes = require('./routes/sessions');
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -35,6 +36,7 @@ app.get('/health', (req, res, next) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/devices', deviceRoutes);
+app.use('/api/v1/sessions', sessionRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
