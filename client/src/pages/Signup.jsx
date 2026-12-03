@@ -11,6 +11,7 @@ import {
 import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -134,11 +135,10 @@ export default function Signup() {
         navigate('/login', { replace: true });
       }
     } catch (err) {
-      const message =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Could not create account. Please try again.';
+      const message = getApiErrorMessage(
+        err,
+        'Could not create account. Please try again.'
+      );
       setServerError(message);
       toast.error(message);
     } finally {

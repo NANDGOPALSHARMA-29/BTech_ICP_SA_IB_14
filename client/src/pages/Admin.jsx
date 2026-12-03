@@ -6,6 +6,7 @@ import {
   getMockAdminUsers,
   isOfflineFallbackError,
 } from '../utils/fallbackData';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 function formatJoinedDate(iso) {
   if (!iso) return '—';
@@ -41,9 +42,7 @@ export default function Admin() {
         if (!active) return;
         if (!isOfflineFallbackError(err)) {
           toast.error(
-            err?.response?.data?.error?.message ||
-              err?.response?.data?.message ||
-              'Failed to load platform users.'
+            getApiErrorMessage(err, 'Failed to load platform users.')
           );
         }
         const fallback = getMockAdminUsers();

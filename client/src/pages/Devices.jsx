@@ -20,6 +20,7 @@ import {
   isOfflineFallbackError,
   saveMockDevices,
 } from '../utils/fallbackData';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 function formatLastSeen(iso) {
   if (!iso) return 'Just now';
@@ -98,9 +99,7 @@ export default function Devices() {
       setUsingFallback(false);
     } catch (err) {
       if (!isOfflineFallbackError(err)) {
-        toast.error(
-          err?.response?.data?.message || 'Unable to fetch paired devices.'
-        );
+        toast.error(getApiErrorMessage(err, 'Unable to fetch paired devices.'));
       }
       setDevices(getMockDevices());
       setUsingFallback(true);
@@ -128,7 +127,7 @@ export default function Devices() {
         if (!active) return;
         if (!isOfflineFallbackError(err)) {
           toast.error(
-            err?.response?.data?.message || 'Unable to fetch paired devices.'
+            getApiErrorMessage(err, 'Unable to fetch paired devices.')
           );
         }
         setDevices(getMockDevices());
@@ -194,11 +193,7 @@ export default function Devices() {
       if (serverDeviceId) {
         await api.delete(`/devices/${serverDeviceId}`).catch(() => {});
       }
-      const msg =
-        err?.response?.data?.error?.message ||
-        err?.response?.data?.message ||
-        err?.message ||
-        'Could not pair the desktop agent.';
+      const msg = getApiErrorMessage(err, 'Could not pair the desktop agent.');
       setCodeError(msg);
       toast.error(msg);
     } finally {
@@ -229,9 +224,7 @@ export default function Devices() {
       setDevices((prev) => prev.filter((d) => (d._id || d.id) !== id));
       toast.success(`Unpaired "${device.name || 'Device'}".`);
     } catch (err) {
-      toast.error(
-        err?.response?.data?.message || 'Failed to unpair device.'
-      );
+      toast.error(getApiErrorMessage(err, 'Failed to unpair device.'));
     } finally {
       setRemovingId(null);
     }

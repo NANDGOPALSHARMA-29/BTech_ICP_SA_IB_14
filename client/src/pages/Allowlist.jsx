@@ -17,6 +17,7 @@ import {
   PROTECTED_APPS,
   saveMockAllowlist,
 } from '../utils/fallbackData';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 const PROTECTED_NAMES = new Set(
   PROTECTED_APPS.map((item) => item.name.toLowerCase())
@@ -47,11 +48,7 @@ export default function Allowlist() {
       } catch (err) {
         if (!active) return;
         if (!isOfflineFallbackError(err)) {
-          toast.error(
-            err?.response?.data?.error?.message ||
-              err?.response?.data?.message ||
-              'Unable to load allowlist.'
-          );
+          toast.error(getApiErrorMessage(err, 'Unable to load allowlist.'));
         }
         setApps(getMockAllowlist());
         setUsingFallback(true);
@@ -85,11 +82,7 @@ export default function Allowlist() {
       toast.success(successMessage);
     } catch (err) {
       setApps(previous);
-      toast.error(
-        err?.response?.data?.error?.message ||
-          err?.response?.data?.message ||
-          'Could not update allowlist.'
-      );
+      toast.error(getApiErrorMessage(err, 'Could not update allowlist.'));
     } finally {
       setSaving(false);
     }

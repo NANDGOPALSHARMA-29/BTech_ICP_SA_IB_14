@@ -10,6 +10,7 @@ import {
 import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -91,11 +92,10 @@ export default function Login() {
       toast.success('Welcome back! Redirecting to dashboard.');
       navigate(redirectTo, { replace: true });
     } catch (err) {
-      const message =
-        err?.response?.data?.message ||
-        err?.response?.data?.error ||
-        err?.message ||
-        'Unable to sign in. Please check your credentials.';
+      const message = getApiErrorMessage(
+        err,
+        'Unable to sign in. Please check your credentials.'
+      );
       setServerError(message);
       toast.error(message);
     } finally {

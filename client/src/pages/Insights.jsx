@@ -21,6 +21,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import { getMockInsights, isOfflineFallbackError } from '../utils/fallbackData';
+import { getApiErrorMessage } from '../utils/sessionHelpers';
 
 function formatHoursMinutes(totalMinutes) {
   const mins = Math.max(0, Math.round(totalMinutes || 0));
@@ -71,7 +72,7 @@ export default function Insights() {
         if (!active) return;
         if (!isOfflineFallbackError(err)) {
           toast.error(
-            err?.response?.data?.message || 'Could not load focus insights.'
+            getApiErrorMessage(err, 'Could not load focus insights.')
           );
         }
         setInsights(getMockInsights());

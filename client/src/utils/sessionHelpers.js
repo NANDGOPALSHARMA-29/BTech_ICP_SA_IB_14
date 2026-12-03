@@ -14,12 +14,18 @@ export function isMongoObjectId(value) {
 }
 
 export function getApiErrorMessage(err, fallback = 'Something went wrong.') {
-  return (
-    err?.response?.data?.error?.message ||
+  const apiError = err?.response?.data?.error;
+  const nestedMessage =
+    typeof apiError === 'string' ? apiError : apiError?.message;
+  const rawMessage =
+    nestedMessage ||
     err?.response?.data?.message ||
     err?.message ||
-    fallback
-  );
+    fallback;
+
+  return typeof rawMessage === 'string' && rawMessage.trim()
+    ? rawMessage
+    : fallback;
 }
 
 export function normalizeSessionRecord(sess) {
