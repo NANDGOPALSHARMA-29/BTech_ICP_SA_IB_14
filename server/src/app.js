@@ -6,6 +6,7 @@ const AppError = require('./utils/AppError');
 const errorHandler = require('./middlewares/errorHandler');
 const notFound = require('./middlewares/notFound');
 const { success } = require('./utils/response');
+const authRoutes = require('./routes/auth');
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -31,6 +32,7 @@ app.get('/health', (req, res, next) => {
   return success(res, { database: 'connected' }, 'Service healthy');
 });
 
+app.use('/api/v1/auth', authRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
