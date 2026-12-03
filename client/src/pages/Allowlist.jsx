@@ -13,7 +13,7 @@ import {
 import toast from 'react-hot-toast';
 import api from '../api/axios';
 import {
-  DEFAULT_ADMIN_PRESETS,
+  getMockAdminPresets,
   getMockAllowlist,
   isOfflineFallbackError,
   PROTECTED_APPS,
@@ -26,7 +26,7 @@ const PROTECTED_NAMES = new Set(
 
 export default function Allowlist() {
   const [apps, setApps] = useState([]);
-  const [presets, setPresets] = useState(DEFAULT_ADMIN_PRESETS);
+  const [presets, setPresets] = useState(() => getMockAdminPresets());
   const [selectedPresetId, setSelectedPresetId] = useState('');
 
   const [newApp, setNewApp] = useState('');
@@ -44,23 +44,23 @@ export default function Allowlist() {
         const res = await api.get('/allowlist');
         const payload = res.data?.data ?? res.data ?? {};
         const resolvedApps = payload.apps ?? payload.allowlist ?? [];
-        const resolvedPresets = payload.presets ?? DEFAULT_ADMIN_PRESETS;
+      const resolvedPresets = payload.presets ?? getMockAdminPresets();
 
-        if (!active) return;
-        setApps(Array.isArray(resolvedApps) ? resolvedApps : []);
-        if (Array.isArray(resolvedPresets) && resolvedPresets.length > 0) {
-          setPresets(resolvedPresets);
-        }
-        setUsingFallback(false);
-      } catch (err) {
-        if (!active) return;
-        if (!isOfflineFallbackError(err)) {
-          toast.error(
-            err?.response?.data?.message || 'Unable to load allowlist.'
-          );
-        }
-        setApps(getMockAllowlist());
-        setPresets(DEFAULT_ADMIN_PRESETS);
+      if (!active) return;
+      setApps(Array.isArray(resolvedApps) ? resolvedApps : []);
+      if (Array.isArray(resolvedPresets) && resolvedPresets.length > 0) {
+        setPresets(resolvedPresets);
+      }
+      setUsingFallback(false);
+    } catch (err) {
+      if (!active) return;
+      if (!isOfflineFallbackError(err)) {
+        toast.error(
+          err?.response?.data?.message || 'Unable to load allowlist.'
+        );
+      }
+      setApps(getMockAllowlist());
+      setPresets(getMockAdminPresets());
         setUsingFallback(true);
       } finally {
         if (active) setLoading(false);

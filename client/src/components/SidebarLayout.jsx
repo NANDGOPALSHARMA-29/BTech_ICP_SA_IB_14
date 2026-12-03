@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
+  CalendarClock,
   Laptop,
   LayoutDashboard,
   ListChecks,
   LogOut,
   Menu,
+  Settings as SettingsIcon,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -29,10 +32,13 @@ export default function SidebarLayout() {
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/focus', label: 'Focus Session', icon: Timer },
-    { to: '/devices', label: 'Devices', icon: Laptop },
+    { to: '/schedules', label: 'Schedules', icon: CalendarClock },
     { to: '/allowlist', label: 'Allowlist', icon: ListChecks },
+    { to: '/devices', label: 'Devices', icon: Laptop },
+    { to: '/insights', label: 'Insights', icon: BarChart3 },
+    { to: '/settings', label: 'Settings', icon: SettingsIcon },
     ...(isAdmin
-      ? [{ to: '/admin', label: 'Admin Console', icon: ShieldAlert }]
+      ? [{ to: '/admin', label: 'Admin Panel', icon: ShieldAlert }]
       : []),
   ];
 

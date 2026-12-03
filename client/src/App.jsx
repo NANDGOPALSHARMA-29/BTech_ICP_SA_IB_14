@@ -5,14 +5,17 @@ import ProtectedRoute from './components/ProtectedRoute';
 import SidebarLayout from './components/SidebarLayout';
 import { AgentProvider } from './context/AgentContext';
 import { AuthProvider } from './context/AuthContext';
+import Admin from './pages/Admin';
 import Allowlist from './pages/Allowlist';
 import Dashboard from './pages/Dashboard';
-import DashboardPlaceholder from './pages/DashboardPlaceholder';
 import Devices from './pages/Devices';
 import FocusSession from './pages/FocusSession';
+import Insights from './pages/Insights';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
+import Schedules from './pages/Schedules';
+import Settings from './pages/Settings';
 import Signup from './pages/Signup';
 
 export default function App() {
@@ -48,8 +51,11 @@ export default function App() {
               {/* Role-Aware Sidebar Layout */}
               <Route element={<SidebarLayout />}>
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/devices" element={<Devices />} />
+                <Route path="/schedules" element={<Schedules />} />
                 <Route path="/allowlist" element={<Allowlist />} />
+                <Route path="/devices" element={<Devices />} />
+                <Route path="/insights" element={<Insights />} />
+                <Route path="/settings" element={<Settings />} />
 
                 {/* Convenience aliases */}
                 <Route
@@ -63,10 +69,7 @@ export default function App() {
 
                 {/* Admin-Only Routes */}
                 <Route element={<AdminRoute />}>
-                  <Route
-                    path="/admin"
-                    element={<DashboardPlaceholder title="Admin Console" />}
-                  />
+                  <Route path="/admin" element={<Admin />} />
                 </Route>
               </Route>
             </Route>
