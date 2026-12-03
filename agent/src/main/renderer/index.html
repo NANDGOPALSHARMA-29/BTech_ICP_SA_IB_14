@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline';" />
+  <title>Focus Mode — Companion Agent</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-dot" id="brandDot"></div>
+        <div>
+          <h1>Focus Mode Agent</h1>
+          <p class="subtitle" id="wsAddress">Local bridge: ws://127.0.0.1:4545</p>
+        </div>
+      </div>
+      <span class="status-badge" id="statusBadge">Idle</span>
+    </header>
+
+    <!-- Active Focus Card (shown when FOCUSING) -->
+    <section class="card focus-card hidden" id="focusCard">
+      <div class="focus-header">
+        <span class="pulse-dot"></span>
+        <span>Focus mode is on</span>
+      </div>
+      <div class="countdown" id="countdownDisplay">25:00</div>
+      <p class="focus-hint" id="focusMeta">Distracting apps stepped aside. Browser &amp; allow-list stay open.</p>
+      <button class="btn btn-danger btn-full" id="endFocusBtn">End Focus Now</button>
+    </section>
+
+    <!-- Pairing Card (shown when IDLE / unpaired) -->
+    <section class="card" id="pairingCard">
+      <div class="card-title">Pair with Dashboard</div>
+      <p class="card-desc">Enter this 6-digit code in your Focus Mode web dashboard under <strong>Devices → Pair a device</strong>.</p>
+      <div class="code-box">
+        <span class="pairing-code" id="pairingCodeDisplay">------</span>
+        <div class="code-actions">
+          <button class="btn btn-secondary" id="copyCodeBtn">Copy</button>
+          <button class="btn btn-secondary" id="regenCodeBtn">New Code</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Paired Device Card (shown when PAIRED or FOCUSING) -->
+    <section class="card hidden" id="pairedCard">
+      <div class="card-row">
+        <div>
+          <div class="card-title">Device Linked</div>
+          <p class="card-desc" id="deviceMeta">Connected to dashboard</p>
+        </div>
+        <button class="btn btn-outline-danger" id="unpairBtn">Unpair</button>
+      </div>
+    </section>
+
+    <!-- Allow-list Card -->
+    <section class="card">
+      <div class="card-title">Allow-list (Always Accessible)</div>
+      <p class="card-desc">Protected essentials can never be removed. User-added apps are synced from your dashboard.</p>
+      <div class="section-label">Protected (Locked)</div>
+      <div class="chip-list" id="protectedList"></div>
+      <div class="section-label">User Allow-listed</div>
+      <div class="chip-list" id="userList"></div>
+    </section>
+
+    <footer class="footer">
+      <span class="footer-note">Localhost-only · Reversible · Fail-safe</span>
+      <button class="btn btn-ghost" id="quitBtn">Quit Agent</button>
+    </footer>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
