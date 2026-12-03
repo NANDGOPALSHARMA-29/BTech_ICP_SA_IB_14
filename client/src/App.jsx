@@ -1,11 +1,15 @@
 import { Toaster } from 'react-hot-toast';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import AdminRoute from './components/AdminRoute';
 import ProtectedRoute from './components/ProtectedRoute';
 import SidebarLayout from './components/SidebarLayout';
 import { AgentProvider } from './context/AgentContext';
 import { AuthProvider } from './context/AuthContext';
+import Allowlist from './pages/Allowlist';
+import Dashboard from './pages/Dashboard';
 import DashboardPlaceholder from './pages/DashboardPlaceholder';
+import Devices from './pages/Devices';
+import FocusSession from './pages/FocusSession';
 import Landing from './pages/Landing';
 import Login from './pages/Login';
 import NotFound from './pages/NotFound';
@@ -36,24 +40,25 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
 
-            {/* Authenticated Routes with Role-Aware Sidebar Layout */}
+            {/* Authenticated Routes */}
             <Route element={<ProtectedRoute />}>
+              {/* Full-screen Deep Indigo Focus Session */}
+              <Route path="/focus" element={<FocusSession />} />
+
+              {/* Role-Aware Sidebar Layout */}
               <Route element={<SidebarLayout />}>
-                <Route
-                  path="/dashboard"
-                  element={<DashboardPlaceholder title="Dashboard" />}
-                />
-                <Route
-                  path="/focus"
-                  element={<DashboardPlaceholder title="Focus Session" />}
-                />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/devices" element={<Devices />} />
+                <Route path="/allowlist" element={<Allowlist />} />
+
+                {/* Convenience aliases */}
                 <Route
                   path="/allowlists"
-                  element={<DashboardPlaceholder title="Allowlists" />}
+                  element={<Navigate to="/allowlist" replace />}
                 />
                 <Route
                   path="/pair"
-                  element={<DashboardPlaceholder title="Pair Desktop Agent" />}
+                  element={<Navigate to="/devices" replace />}
                 />
 
                 {/* Admin-Only Routes */}

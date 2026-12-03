@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  Laptop,
   LayoutDashboard,
-  Link2,
   ListChecks,
   LogOut,
   Menu,
@@ -29,8 +29,8 @@ export default function SidebarLayout() {
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/focus', label: 'Focus Session', icon: Timer },
-    { to: '/allowlists', label: 'Allowlists', icon: ListChecks },
-    { to: '/pair', label: 'Pair Agent', icon: Link2 },
+    { to: '/devices', label: 'Devices', icon: Laptop },
+    { to: '/allowlist', label: 'Allowlist', icon: ListChecks },
     ...(isAdmin
       ? [{ to: '/admin', label: 'Admin Console', icon: ShieldAlert }]
       : []),
