@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const deviceRoutes = require('./routes/devices');
 const sessionRoutes = require('./routes/sessions');
 const allowlistRoutes = require('./routes/allowlist');
+const scheduleRoutes = require('./routes/schedules');
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
@@ -39,6 +40,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/devices', deviceRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/allowlist', allowlistRoutes);
+app.use('/api/v1/schedules', scheduleRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
