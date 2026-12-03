@@ -15,7 +15,11 @@ const { PairingManager } = require('../src/pairing/pairing');
 const { AgentState } = require('../src/state/state');
 const { FocusManager } = require('../src/focus/focusManager');
 const { recoverUnfinishedSession } = require('../src/focus/restore');
-const { LocalWebSocketServer } = require('../src/local-server/websocket');
+const {
+  LocalWebSocketServer,
+  buildAllowedOrigins,
+  isAllowedDashboardOrigin,
+} = require('../src/local-server/websocket');
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'focus-agent-test-'));
@@ -179,4 +183,14 @@ test('LocalWebSocketServer handles pairing, enterFocus, duplicate guard, and exi
 
   ws.close();
   await server.stop();
+});
+
+test('Origin allowlist permits loopback and configured origins while blocking unknown origins', () => {
+  const configured = buildAllowedOrigins('https://app.lockin.dev/, https://staging.lockin.dev');
+  assert.equal(isAllowedDashboardOrigin(undefined, configured), true);
+  assert.equal(isAllowedDashboardOrigin('http://localhost:5173', configured), true);
+  assert.equal(isAllowedDashboardOrigin('http://127.0.0.1:4173', configured), true);
+  assert.equal(isAllowedDashboardOrigin('https://app.lockin.dev', configured), true);
+  assert.equal(isAllowedDashboardOrigin('https://staging.lockin.dev/', configured), true);
+  assert.equal(isAllowedDashboardOrigin('https://evil.example.com', configured), false);
 });

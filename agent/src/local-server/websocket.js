@@ -13,25 +13,37 @@ const { WebSocketServer } = require('ws');
 
 const DEFAULT_PORT = Number(process.env.AGENT_PORT) || 4545;
 const HOST = '127.0.0.1';
-const DASHBOARD_ORIGINS = new Set([
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:4173',
-  'http://127.0.0.1:4173',
-]);
+const LOOPBACK_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
-function isAllowedDashboardOrigin(origin) {
+function normalizeOrigin(origin) {
+  return String(origin || '').trim().replace(/\/+$/, '');
+}
+
+function buildAllowedOrigins(envValue = process.env.AGENT_ALLOWED_ORIGINS || process.env.CLIENT_ORIGIN || '') {
+  const configured = String(envValue)
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+  return new Set(configured);
+}
+
+function isAllowedDashboardOrigin(origin, allowedOrigins = buildAllowedOrigins()) {
   if (!origin) return true;
-  return DASHBOARD_ORIGINS.has(origin);
+  const normalized = normalizeOrigin(origin);
+  if (LOOPBACK_ORIGIN_REGEX.test(normalized)) return true;
+  return allowedOrigins.has(normalized);
 }
 
 class LocalWebSocketServer {
-  constructor({ port = DEFAULT_PORT, agentState, pairingManager, focusManager, onNotify }) {
+  constructor({ port = DEFAULT_PORT, agentState, pairingManager, focusManager, onNotify, allowedOrigins } = {}) {
     this._port = port;
     this._state = agentState;
     this._pairing = pairingManager;
     this._focus = focusManager;
     this._onNotify = onNotify || (() => {});
+    this._allowedOrigins = allowedOrigins
+      ? new Set(Array.from(allowedOrigins, normalizeOrigin).filter(Boolean))
+      : buildAllowedOrigins();
     this._wss = null;
 
     // Broadcast live focus events to all connected dashboard tabs
@@ -48,7 +60,7 @@ class LocalWebSocketServer {
         host: HOST,
         port: this._port,
         verifyClient: ({ origin }, callback) => {
-          if (!isAllowedDashboardOrigin(origin)) {
+          if (!isAllowedDashboardOrigin(origin, this._allowedOrigins)) {
             return callback(false, 403, 'Dashboard origin is not allowed');
           }
           return callback(true);
@@ -256,4 +268,10 @@ class LocalWebSocketServer {
   }
 }
 
-module.exports = { LocalWebSocketServer, DEFAULT_PORT, HOST };
+module.exports = {
+  LocalWebSocketServer,
+  DEFAULT_PORT,
+  HOST,
+  buildAllowedOrigins,
+  isAllowedDashboardOrigin,
+};
