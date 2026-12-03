@@ -50,6 +50,54 @@ function CustomTooltip({ active, payload, label }) {
   );
 }
 
+function formatDayLabel(dateStr) {
+  if (!dateStr) return '';
+  const parsed = new Date(`${dateStr}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime())) return dateStr;
+  return parsed.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function normalizeInsightsPayload(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+
+  const daily = Array.isArray(payload.daily)
+    ? payload.daily
+    : Array.isArray(payload.dailyFocus)
+      ? payload.dailyFocus.map((item) => ({
+          label: formatDayLabel(item.date),
+          minutes: Math.round(Number(item.focusMinutes) || 0),
+        }))
+      : [];
+
+  const weekly = Array.isArray(payload.weekly)
+    ? payload.weekly
+    : Array.isArray(payload.weeklyFocus)
+      ? payload.weeklyFocus.map((item) => ({
+          label: item.label,
+          minutes: Math.round(Number(item.focusMinutes) || 0),
+        }))
+      : typeof payload.weeklyFocusMinutes === 'number'
+        ? [
+            {
+              label: 'Last 7 days',
+              minutes: Math.round(payload.weeklyFocusMinutes),
+              completed: payload.completedSessions,
+            },
+          ]
+        : [];
+
+  return {
+    ...payload,
+    daily,
+    weekly,
+  };
+}
+
 export default function Insights() {
   const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,10 +111,11 @@ export default function Insights() {
 
     async function fetchInsights() {
       try {
-        const res = await api.get('/insights');
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+        const res = await api.get('/insights', { params: { tz } });
         const payload = res.data?.data ?? res.data ?? {};
         if (!active) return;
-        setInsights(payload);
+        setInsights(normalizeInsightsPayload(payload));
         setUsingFallback(false);
       } catch (err) {
         if (!active) return;
@@ -75,7 +124,7 @@ export default function Insights() {
             getApiErrorMessage(err, 'Could not load focus insights.')
           );
         }
-        setInsights(getMockInsights());
+        setInsights(normalizeInsightsPayload(getMockInsights()));
         setUsingFallback(true);
       } finally {
         if (active) setLoading(false);
@@ -121,7 +170,7 @@ export default function Insights() {
     },
     {
       label: 'Best Focus Hours',
-      value: insights?.bestFocusHours || '9:00 AM – 11:00 AM',
+      value: insights?.bestFocusHours || 'No sessions yet',
       hint: 'Your peak distraction-free window',
       icon: Sun,
       iconStyle: 'bg-teal/10 text-teal',

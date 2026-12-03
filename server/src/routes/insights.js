@@ -8,9 +8,22 @@ const { calculateInsights } = require('../utils/insights');
 const router = express.Router();
 router.use(authenticate);
 
+function resolveSafeTimezone(rawTz) {
+  if (typeof rawTz !== 'string' || !rawTz.trim()) return 'UTC';
+  const candidate = rawTz.trim();
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: candidate });
+    return candidate;
+  } catch {
+    return 'UTC';
+  }
+}
+
 router.get('/', asyncHandler(async (req, res) => {
   const userId = req.user._id;
-  const [summaryRows, dailyRows, completedDayRows] = await Promise.all([
+  const timezone = resolveSafeTimezone(req.query.tz);
+
+  const [summaryRows, dailyRows, completedDayRows, hourlyRows] = await Promise.all([
     Session.aggregate([
       { $match: { userId } },
       {
@@ -34,7 +47,7 @@ router.get('/', asyncHandler(async (req, res) => {
       { $match: { userId } },
       {
         $project: {
-          day: { $dateToString: { format: '%Y-%m-%d', date: '$startedAt', timezone: 'UTC' } },
+          day: { $dateToString: { format: '%Y-%m-%d', date: '$startedAt', timezone } },
           durationMs: {
             $max: [0, { $subtract: [{ $ifNull: ['$endedAt', '$$NOW'] }, '$startedAt'] }],
           },
@@ -46,13 +59,28 @@ router.get('/', asyncHandler(async (req, res) => {
       { $match: { userId, status: 'completed', endedAt: { $exists: true } } },
       {
         $group: {
-          _id: { $dateToString: { format: '%Y-%m-%d', date: '$endedAt', timezone: 'UTC' } },
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$endedAt', timezone } },
         },
       },
     ]),
+    Session.aggregate([
+      { $match: { userId } },
+      {
+        $project: {
+          hour: { $hour: { date: '$startedAt', timezone } },
+          durationMs: {
+            $max: [0, { $subtract: [{ $ifNull: ['$endedAt', '$$NOW'] }, '$startedAt'] }],
+          },
+        },
+      },
+      { $group: { _id: '$hour', totalMs: { $sum: '$durationMs' } } },
+    ]),
   ]);
 
-  return success(res, calculateInsights(summaryRows, dailyRows, completedDayRows));
+  return success(
+    res,
+    calculateInsights(summaryRows, dailyRows, completedDayRows, new Date(), hourlyRows, timezone),
+  );
 }));
 
 module.exports = router;
