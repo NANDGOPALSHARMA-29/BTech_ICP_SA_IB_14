@@ -9,16 +9,12 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../api/axios';
 import { useAgent } from '../context/AgentContext';
 import {
   getActiveBackendSessionMeta,
-  getMockSessions,
-  isOfflineFallbackError,
   PROTECTED_APPS,
-  saveMockSessions,
-  setActiveBackendSessionMeta,
 } from '../utils/fallbackData';
+import { endTrackedSession } from '../utils/sessionHelpers';
 
 function formatCountdown(totalSeconds) {
   const safe = Math.max(0, Math.floor(totalSeconds));
@@ -75,52 +71,13 @@ export default function FocusSession() {
       if (ending) return;
       setEnding(true);
 
-      const meta = getActiveBackendSessionMeta();
-      const targetId = meta?.sessionId || sessionInfo?.id;
-      const startedAtMs = sessionInfo?.startedAt
-        ? new Date(sessionInfo.startedAt).getTime()
-        : Date.now();
-      const elapsedMinutes = Math.max(
-        1,
-        Math.round((Date.now() - startedAtMs) / 60000)
-      );
-      const actualDurationMin = isNaturalComplete
-        ? Number(sessionInfo?.durationMin) || elapsedMinutes
-        : elapsedMinutes;
-
       try {
-        await endFocus();
+        await endTrackedSession({
+          endFocus,
+          fallbackSessionId: sessionInfo?.sessionId || sessionInfo?.id,
+          isNaturalComplete,
+        });
 
-        if (targetId) {
-          try {
-            await api.patch(`/sessions/${targetId}`, {
-              status: 'COMPLETED',
-              endedAt: new Date().toISOString(),
-              actualDurationMin,
-            });
-          } catch (apiErr) {
-            if (!isOfflineFallbackError(apiErr)) {
-              toast.error(
-                apiErr?.response?.data?.message ||
-                  'Focus ended locally, but server sync failed.'
-              );
-            }
-            const mockSessions = getMockSessions();
-            const updated = mockSessions.map((item) =>
-              (item._id || item.id) === targetId
-                ? {
-                    ...item,
-                    status: 'COMPLETED',
-                    endedAt: new Date().toISOString(),
-                    actualDurationMin,
-                  }
-                : item
-            );
-            saveMockSessions(updated);
-          }
-        }
-
-        setActiveBackendSessionMeta(null);
         toast.success(
           isNaturalComplete
             ? 'Focus session complete! Windows restored.'

@@ -18,6 +18,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useAgent } from '../context/AgentContext';
+import { endTrackedSession } from '../utils/sessionHelpers';
 import AgentStatusBadge from './AgentStatusBadge';
 
 export default function SidebarLayout() {
@@ -51,7 +52,11 @@ export default function SidebarLayout() {
   const handleEndFocus = async () => {
     setEndingFocus(true);
     try {
-      await endFocus();
+      await endTrackedSession({
+        endFocus,
+        fallbackSessionId: activeSession?.sessionId || activeSession?.id,
+        isNaturalComplete: false,
+      });
       toast.success('Focus session ended. Windows restored.');
     } catch (err) {
       toast.error(err?.message || 'Could not end focus session.');

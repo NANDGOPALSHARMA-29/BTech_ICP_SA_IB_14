@@ -25,6 +25,11 @@ import {
   saveMockSessions,
   setActiveBackendSessionMeta,
 } from '../utils/fallbackData';
+import {
+  getApiErrorMessage,
+  isMongoObjectId,
+  normalizeSessionRecord,
+} from '../utils/sessionHelpers';
 
 const DURATION_PRESETS = [25, 50, 60];
 
@@ -69,7 +74,7 @@ const SESSION_BADGE = {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { status, pairingCode, startFocus } = useAgent();
+  const { status, pairingCode, device: agentDevice, startFocus } = useAgent();
   const navigate = useNavigate();
 
   const [selectedPreset, setSelectedPreset] = useState(25);
@@ -78,6 +83,7 @@ export default function Dashboard() {
   const [durationError, setDurationError] = useState('');
 
   const [sessions, setSessions] = useState([]);
+  const [pairedDevices, setPairedDevices] = useState([]);
   const [allowedApps, setAllowedApps] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [usingFallback, setUsingFallback] = useState(false);
@@ -92,10 +98,12 @@ export default function Dashboard() {
     async function fetchDashboardData() {
       let fallbackMode = false;
 
-      const [sessionsResult, allowlistResult] = await Promise.allSettled([
-        api.get('/sessions'),
-        api.get('/allowlist'),
-      ]);
+      const [sessionsResult, allowlistResult, devicesResult] =
+        await Promise.allSettled([
+          api.get('/sessions'),
+          api.get('/allowlist'),
+          api.get('/devices', { params: { status: 'paired' } }),
+        ]);
 
       if (!active) return;
 
@@ -107,16 +115,19 @@ export default function Dashboard() {
           payload?.data ??
           payload ??
           [];
-        setSessions(Array.isArray(list) ? list : []);
+        setSessions(
+          Array.isArray(list)
+            ? list.map(normalizeSessionRecord).filter(Boolean)
+            : []
+        );
       } else {
         if (!isOfflineFallbackError(sessionsResult.reason)) {
           toast.error(
-            sessionsResult.reason?.response?.data?.message ||
-              'Could not load sessions.'
+            getApiErrorMessage(sessionsResult.reason, 'Could not load sessions.')
           );
         }
         fallbackMode = true;
-        setSessions(getMockSessions());
+        setSessions(getMockSessions().map(normalizeSessionRecord).filter(Boolean));
       }
 
       if (allowlistResult.status === 'fulfilled') {
@@ -126,11 +137,23 @@ export default function Dashboard() {
           payload?.apps ??
           payload?.data?.allowlist ??
           payload?.allowlist ??
+          payload?.data?.domains ??
+          payload?.domains ??
           [];
         setAllowedApps(Array.isArray(apps) ? apps : []);
       } else {
         fallbackMode = true;
         setAllowedApps(getMockAllowlist());
+      }
+
+      if (devicesResult.status === 'fulfilled') {
+        const payload = devicesResult.value.data;
+        const list =
+          payload?.data?.devices ??
+          payload?.devices ??
+          payload?.data ??
+          [];
+        setPairedDevices(Array.isArray(list) ? list : []);
       }
 
       setNowMs(Date.now());
@@ -211,46 +234,66 @@ export default function Dashboard() {
     const durationMin = Math.round(Number(effectiveDuration));
     setStartingSession(true);
 
+    const candidateDeviceId = isMongoObjectId(agentDevice?.deviceId)
+      ? agentDevice.deviceId
+      : pairedDevices.find((d) => isMongoObjectId(d._id || d.id))?._id ||
+        pairedDevices.find((d) => isMongoObjectId(d._id || d.id))?.id ||
+        null;
+
+    let createdBackendId = null;
+
     try {
-      const agentSession = await startFocus(durationMin, allowedApps);
       let backendSession = null;
 
-      try {
-        const res = await api.post('/sessions', {
-          durationMin,
+      if (candidateDeviceId) {
+        try {
+          const res = await api.post('/sessions', {
+            deviceId: candidateDeviceId,
+            plannedDurationMinutes: durationMin,
+          });
+          backendSession =
+            res.data?.data?.session ??
+            res.data?.session ??
+            res.data?.data ??
+            res.data;
+          createdBackendId = backendSession?._id || backendSession?.id || null;
+        } catch (apiErr) {
+          if (!isOfflineFallbackError(apiErr)) {
+            throw new Error(
+              getApiErrorMessage(apiErr, 'Could not start session on server.'),
+              { cause: apiErr }
+            );
+          }
+        }
+      }
+
+      const agentSession = await startFocus(durationMin, allowedApps, {
+        sessionId: createdBackendId,
+      });
+
+      if (!backendSession) {
+        const mockRecord = normalizeSessionRecord({
+          _id: agentSession?.id || `mock-sess-${Date.now()}`,
+          plannedDurationMinutes: durationMin,
+          status: 'active',
           allowList: allowedApps,
           startedAt: agentSession?.startedAt || new Date().toISOString(),
         });
-        backendSession =
-          res.data?.data?.session ??
-          res.data?.session ??
-          res.data?.data ??
-          res.data;
-      } catch (apiErr) {
-        if (!isOfflineFallbackError(apiErr)) {
-          toast.error(
-            apiErr?.response?.data?.message ||
-              'Session started locally, but could not sync to server.'
-          );
-        }
-        const mockRecord = {
-          _id: agentSession?.id || `mock-sess-${Date.now()}`,
-          durationMin,
-          status: 'ACTIVE',
-          allowList: allowedApps,
-          startedAt: agentSession?.startedAt || new Date().toISOString(),
-        };
         const currentMock = getMockSessions();
         saveMockSessions([mockRecord, ...currentMock]);
         backendSession = mockRecord;
       }
 
-      const resolvedId = backendSession?._id || backendSession?.id || agentSession?.id;
+      const resolvedId =
+        backendSession?._id || backendSession?.id || agentSession?.id;
       setActiveBackendSessionMeta({
         sessionId: resolvedId,
         durationMin,
         allowList: allowedApps,
-        startedAt: agentSession?.startedAt || new Date().toISOString(),
+        startedAt:
+          backendSession?.startedAt ||
+          agentSession?.startedAt ||
+          new Date().toISOString(),
         endsAt: agentSession?.endsAt,
       });
 
@@ -258,6 +301,11 @@ export default function Dashboard() {
       toast.success(`Focus Mode started for ${durationMin} minutes.`);
       navigate('/focus');
     } catch (err) {
+      if (isMongoObjectId(createdBackendId)) {
+        await api
+          .patch(`/sessions/${createdBackendId}`, { status: 'cancelled' })
+          .catch(() => {});
+      }
       toast.error(err?.message || 'Unable to start focus session.');
     } finally {
       setStartingSession(false);
