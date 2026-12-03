@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Electron & electron-builder outputs
+dist/
+out/
+build/
+
+# Environment files (never commit real secrets)
+.env
+.env.local
+.env.*.local
+
+# Logs & runtime state
+*.log
+npm-debug.log*
+.focus-mode-agent/
+agent-state.json
+*.tmp
+
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
