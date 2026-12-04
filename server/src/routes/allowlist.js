@@ -25,7 +25,7 @@ router.put('/', validate({ body: putAllowlistBody }), asyncHandler(async (req, r
   const allowlist = await Allowlist.findOneAndUpdate(
     { userId: req.user._id },
     { $set: updates },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true },
+    { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true },
   );
   return success(res, { apps: allowlist.apps, domains: allowlist.domains }, 'Allowlist updated');
 }));

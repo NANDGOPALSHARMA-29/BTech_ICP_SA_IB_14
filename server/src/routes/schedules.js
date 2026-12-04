@@ -28,7 +28,7 @@ router.patch('/:id', validate({ params: scheduleIdParams, body: patchScheduleBod
   const schedule = await Schedule.findOneAndUpdate(
     { _id: req.validated.params.id, userId: req.user._id },
     { $set: req.validated.body },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!schedule) throw new AppError(404, 'SCHEDULE_NOT_FOUND', 'Schedule not found');
   return success(res, { schedule }, 'Schedule updated');

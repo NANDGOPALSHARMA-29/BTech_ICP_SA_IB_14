@@ -29,7 +29,7 @@ router.post('/pair', validate({ body: pairBody }), asyncHandler(async (req, res)
       $set: { status: 'paired', pairedAt: now, lastSeenAt: now },
       $unset: { pairingCodeHash: 1, pairingCodeExpiresAt: 1 },
     },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!updated) {
     throw new AppError(400, 'INVALID_PAIRING_CODE', 'The pairing code is invalid or expired');

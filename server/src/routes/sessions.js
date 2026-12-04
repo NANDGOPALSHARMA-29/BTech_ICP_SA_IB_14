@@ -55,7 +55,7 @@ router.patch('/:id', validate({ params: sessionIdParams, body: patchSessionBody 
   const session = await Session.findOneAndUpdate(
     { ...filter, status: 'active' },
     { $set: changes },
-    { new: true, runValidators: true },
+    { returnDocument: 'after', runValidators: true },
   );
   if (!session) {
     throw new AppError(409, 'SESSION_ALREADY_ENDED', 'The session was ended by another request');
