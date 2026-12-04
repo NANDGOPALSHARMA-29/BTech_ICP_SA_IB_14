@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import './Landing.css';
 import {
   fetchAgentDownloads,
   formatFileSize,
@@ -84,7 +85,7 @@ export default function Landing() {
   const winSize = formatFileSize(winSetupTarget?.sizeBytes);
 
   return (
-    <div className="min-h-svh bg-surface text-ink overflow-x-hidden">
+    <div className="landing-page min-h-svh bg-surface text-ink overflow-x-hidden">
       {/* Top Navigation */}
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
@@ -99,7 +100,7 @@ export default function Landing() {
 
           <nav
             aria-label="Landing navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-muted"
+            className="landing-nav hidden md:flex items-center gap-7 text-sm font-medium text-muted"
           >
             <a href="#workflow" className="hover:text-ink transition-colors">
               How it works
@@ -142,16 +143,16 @@ export default function Landing() {
       </header>
 
       {/* Hero Section */}
-      <section className="mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-7 space-y-6">
+      <section className="landing-hero mx-auto max-w-6xl px-4 pt-12 pb-16 sm:px-6 sm:pt-16 sm:pb-20">
+        <div className="landing-hero-layout flex flex-col items-center gap-12">
+          <div className="landing-hero-copy flex max-w-4xl flex-col items-center space-y-6 text-center">
             <div className="inline-flex items-center gap-2 rounded-full border border-teal/25 bg-teal/10 px-3.5 py-1.5 text-xs font-semibold text-teal">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>Install → Pair → Focus · Consent-Driven Deep Work</span>
             </div>
 
             <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-5xl sm:leading-[1.12]">
-              Reclaim calm focus without invasive tracking.
+              Find your focus. <span className="landing-highlight">Keep it yours.</span>
             </h1>
 
             <p className="max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
@@ -161,7 +162,7 @@ export default function Landing() {
               when your session ends.
             </p>
 
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-col items-stretch gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center">
               <a
                 href="#download"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-hover"
@@ -186,7 +187,7 @@ export default function Landing() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs font-medium text-muted">
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-xs font-medium text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-teal" />
                 Local WebSocket pairing
@@ -203,8 +204,8 @@ export default function Landing() {
           </div>
 
           {/* Visual Calm Focus Preview Card */}
-          <div className="lg:col-span-5">
-            <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm">
+          <div className="landing-preview-wrap w-full max-w-4xl">
+            <div className="landing-preview-card rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm">
               <div className="flex items-center justify-between border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-deep-indigo text-white">
@@ -223,7 +224,7 @@ export default function Landing() {
                 </span>
               </div>
 
-              <div className="mt-5 space-y-3">
+              <div className="landing-preview-content mt-5 space-y-3">
                 <div className="flex items-center justify-between rounded-2xl bg-deep-indigo p-4 text-white">
                   <div>
                     <p className="text-xs font-medium text-slate-300">
@@ -263,10 +264,10 @@ export default function Landing() {
       {/* Install -> Pair -> Focus Section */}
       <section
         id="workflow"
-        className="border-t border-slate-200/80 bg-white py-16 sm:py-20"
+        className="landing-feature-section border-t border-slate-200/80 bg-white py-16 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="max-w-2xl">
+          <div className="landing-section-heading max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-widest text-primary">
               Simple Three-Step Flow
             </p>
@@ -279,11 +280,11 @@ export default function Landing() {
             </p>
           </div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
+          <div className="landing-steps mt-10 grid gap-6 md:grid-cols-3">
             {STEPS.map(({ step, title, description, icon: Icon, accent }) => (
               <div
                 key={step}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-surface p-6"
+                className="landing-step-card flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-surface p-6"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -308,7 +309,7 @@ export default function Landing() {
       </section>
 
       {/* Privacy & Consent Promise */}
-      <section id="privacy" className="py-16 sm:py-20">
+      <section id="privacy" className="landing-feature-section py-16 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="rounded-3xl bg-deep-indigo p-6 text-white sm:p-10">
             <div className="max-w-2xl">
@@ -350,7 +351,7 @@ export default function Landing() {
       {/* Download Agent CTA */}
       <section
         id="download"
-        className="border-t border-slate-200/80 bg-white py-16 sm:py-20"
+        className="landing-feature-section border-t border-slate-200/80 bg-white py-16 sm:py-20"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

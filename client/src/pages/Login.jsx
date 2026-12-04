@@ -104,7 +104,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-svh bg-surface text-ink flex flex-col justify-center px-4 py-10 sm:px-6">
+    <div className="auth-screen min-h-svh bg-surface text-ink flex flex-col justify-center px-4 py-10 sm:px-6">
       <div className="mx-auto w-full max-w-md">
         {/* Brand Link */}
         <div className="mb-8 text-center">

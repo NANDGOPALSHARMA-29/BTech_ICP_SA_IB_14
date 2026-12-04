@@ -97,14 +97,14 @@ export default function SidebarLayout() {
     .toUpperCase();
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200/80">
+    <div className="app-sidebar-inner flex h-full flex-col justify-between bg-white border-r border-slate-200/80">
       <div>
         {/* Brand Header */}
         <div className="flex items-center justify-between px-5 py-5 border-b border-slate-100">
           <NavLink
             to="/dashboard"
             onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-2.5 focus:outline-none"
+            className="app-brand flex items-center gap-2.5 focus:outline-none"
           >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
               <Sparkles className="h-5 w-5" />
@@ -137,14 +137,14 @@ export default function SidebarLayout() {
         </div>
 
         {/* Role-aware Navigation */}
-        <nav className="px-3 py-4 space-y-1" aria-label="Primary Navigation">
+        <nav className="app-sidebar-nav px-3 py-4 space-y-1" aria-label="Primary Navigation">
           {navItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                `app-nav-link flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                   isActive
                     ? 'bg-primary/10 text-primary'
                     : 'text-muted hover:bg-slate-100/80 hover:text-ink'
@@ -191,14 +191,14 @@ export default function SidebarLayout() {
   );
 
   return (
-    <div className="min-h-svh w-full bg-surface text-ink flex flex-col lg:flex-row overflow-x-hidden">
+    <div className="app-shell min-h-svh w-full bg-surface text-ink flex flex-col lg:flex-row overflow-x-clip">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-svh">
+      <aside className="app-sidebar hidden lg:block lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-svh">
         {sidebarContent}
       </aside>
 
       {/* Mobile Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="app-mobile-header sticky top-0 z-30 flex items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
@@ -230,7 +230,7 @@ export default function SidebarLayout() {
       )}
 
       {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="app-main flex min-w-0 flex-1 flex-col">
         {/* Active Focus Banner */}
         {status === 'FOCUSING' && (
           <div
@@ -270,7 +270,7 @@ export default function SidebarLayout() {
           </div>
         )}
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="app-main-content flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-6xl">
             <Outlet />
           </div>

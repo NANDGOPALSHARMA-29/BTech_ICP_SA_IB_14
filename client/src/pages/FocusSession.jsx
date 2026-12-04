@@ -142,7 +142,7 @@ export default function FocusSession() {
     : [];
 
   return (
-    <div className="min-h-svh w-full bg-deep-indigo text-white flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8 overflow-x-hidden">
+    <div className="focus-screen min-h-svh w-full bg-deep-indigo text-white flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8 overflow-x-hidden">
       {/* Top Bar */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
         <Link
